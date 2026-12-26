@@ -1,0 +1,63 @@
+using System;
+using System.Drawing;
+using System.IO;
+using System.Threading.Tasks;
+using PaperLume;
+class NativeTest {
+    static void Check(bool ok,string label){
+        if(!ok)throw new Exception("Failed: "+label);
+        Console.WriteLine("PASS "+label);
+    }
+    static void Main(){
+        var weights=new Settings{visionSource="library",visionFile="user-model.gguf",visionProjector="custom-mmproj.gguf"};
+        Check(weights.ActiveVisionFile==Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"weights","mineru","MinerU2.5-Flash-0.8B.Q2_K.gguf")
+             && weights.ActiveProjector==Weights.ProjectorPath && Weights.Latex==Path.Combine(Weights.Root,"latexocr"),"App-relative model library");
+        string libraryKey=weights.VisionKey;weights.visionSource="files";
+        Check(weights.ActiveVisionFile=="user-model.gguf" && weights.ActiveProjector=="custom-mmproj.gguf" && weights.VisionKey!=libraryKey,"Restore custom model and invalidate previous session");
+        var old=new Settings{model="paper-old",selection="Ctrl+Q"};old.Migrate();old.Validate();
+        Check(old.Local && old.localName=="paper-old" && old.endpoint=="" && old.selection=="Ctrl+Q","Migrate legacy local alias");
+        var api=new Settings{endpoint="https://example.test/v1",model="text",Secret="masked-key"};
+        api.Migrate();api.Validate();
+        Check(!api.Local && api.Address().Scheme=="https","Preserve older cloud profile");
+        api.provider="local";api.localName="local-alias";api.Save();
+        var both=Settings.Load();
+        Check(both.Local && both.model=="text" && both.Secret=="masked-key" && !Json.Pack(both).Contains("masked-key"),"Separate API and local model settings");
+        both.provider="api";both.Save();
+        Check(!Settings.Load().Local && Settings.Load().localName=="local-alias","Switch without overwriting local settings");
+        var cfg=new Settings{Secret="unit-test-secret",sourceSize=23,resultSize=16,
+            paper="#F0F5FA",target="de",sideBySide=true,plugins=new[]{"paperlume.signal"}};
+        Check(!Json.Pack(cfg).Contains(cfg.Secret),"No credential in view messages");
+        Check(cfg.Address().AbsoluteUri=="http://127.0.0.1:11434/v1/chat/completions","Default Ollama target");
+        cfg.endpoint="https://example.test";
+        Check(cfg.Address().AbsolutePath=="/v1/chat/completions","Root API expansion");
+        bool blocked=false;
+        try{new Settings{endpoint="http://example.test"}.Validate();}catch(ArgumentException){blocked=true;}
+        Check(blocked,"Plain HTTP limited to loopback");
+        blocked=false;
+        try{new Settings{mode="custom",prompt="{text}"}.Validate();}catch(ArgumentException){blocked=true;}
+        Check(blocked,"Prompt variables");
+        uint mods,vk;
+        Check(Hotkeys.TryParse(cfg.selection,out mods,out vk)&&mods==0x4002 && vk==81,"Selection shortcut");
+        Check(Hotkeys.TryParse(cfg.capture,out mods,out vk)&&mods==0x4006 && vk==81,"OCR shortcut");
+        Check(Hotkeys.TryParse("Alt+F11",out mods,out vk)&&mods==0x4001 && vk==122,"Custom shortcut");
+        Check(!Hotkeys.TryParse("Ctrl+C",out mods,out vk)&&!Hotkeys.TryParse("Shift+A",out mods,out vk),"Reserved shortcuts");
+        uint seq=1;
+        bool restored=false,read=false;
+        Func<Task> tick=()=>Task.FromResult(0);
+        var text=Hotkeys.Transfer(()=>true,()=>seq,()=>seq++,()=>"sample",()=>restored=true,tick).Result;
+        Check(text=="sample" && restored,"Selection transfer and clipboard restore");
+        text=Hotkeys.Transfer(()=>true,()=>seq,()=>{},()=>{read=true;return "stale";},()=>{},tick).Result;
+        Check(text==null && !read,"Ignore unchanged clipboard");
+        restored=false;
+        text=Hotkeys.Transfer(()=>true,()=>seq,()=>seq++,()=>{seq++;return "race";},()=>restored=true,tick).Result;
+        Check(text==null && !restored,"Respect intervening clipboard writes");
+        Check(Snip.Box(new Rectangle(0,0,800,600),new Point(780,620),new Point(-1,510))==new Rectangle(0,510,780,90),"Clipped reverse-direction crop");
+        Check(Json.Pack(Plugins.Read()).Contains("paperlume.signal"),"Native plugin discovery");
+        Check(Settings.Root==Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"test-preferences"),"Isolated settings");
+        cfg.Save();cfg.Save();
+        Check(!File.ReadAllText(Settings.FileName).Contains(cfg.Secret),"No plaintext key on disk");
+        var reloaded=Settings.Load();
+        Check(reloaded.Secret==cfg.Secret && reloaded.paper==cfg.paper && reloaded.sourceSize==23 && reloaded.resultSize==16 &&
+             reloaded.target==cfg.target && reloaded.sideBySide && reloaded.plugins[0]==cfg.plugins[0],"DPAPI and settings round-trip");
+    }
+}

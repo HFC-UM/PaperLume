@@ -1,0 +1,9 @@
+{
+  "api": 1,
+  "id": "paperlume.typeset",
+  "name": "论文字符清理",
+  "version": "1.0.0",
+  "description": "修复选文或 OCR 文本中的英文连字、软连字符和不换行空格。",
+  "sources": ["selection","ocr"],
+  "before": [["ﬀ","ff"],["ﬁ","fi"],["ﬂ","fl"],["ﬃ","ffi"],["ﬄ","ffl"],["\u00ad",""],["\u00a0"," "]]
+}

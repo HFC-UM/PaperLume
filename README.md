@@ -1,0 +1,64 @@
+# 纸译 PaperLume
+
+给 Windows 论文阅读者用的 AI 翻译小窗。选中文字或框选一段扫描页，原文和译文都能显示 Markdown 与 LaTeX。识别在本机完成。普通文字用 PaddleOCR，独立公式可选 LaTeX-OCR，含行内数学的整段论文可用本地 MinerU 视觉模型。翻译支持本机 Ollama、llama.cpp 和兼容 Chat Completions 的 API。
+
+## 选择截图识别方案
+
+两套方案任选其一。只用 Ctrl+Q 划词翻译时可以跳过 OCR 配置。
+
+| 阅读场景 | 识别方案 | 下载与校验 |
+| --- | --- | --- |
+| 正文为主，公式单独成行 | Python + PaddleOCR + LaTeX-OCR | [LaTeX-OCR 权重](weights/latexocr/README.md) |
+| 行内公式密集，混排段落 | MinerU Flash 0.8B + llama.cpp | [MinerU 权重](weights/mineru/README.md) |
+
+[两套方案的配置与使用步骤](docs/USAGE.md)
+
+## 运行
+
+1. 在 Windows x64 上完整解压发布包，双击 `PaperLume.exe`。请保留同目录的 DLL、`models` 和 `plugins`。运行需要 .NET Framework 4.8、[WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) 和 Microsoft Visual C++ x64 运行库。
+2. 点击左下角模型名，选择「本地模型」或「云端 / API」。本地可选择 `ollama.exe` 和 GGUF 导入，也可选择 `llama-server.exe` 直接加载 GGUF。已有 Ollama 模型可直接填名称。启动程序、翻译模型和云端账号需自行准备。
+3. 选中文字按 **Ctrl+Q**，框选单栏论文按 **Ctrl+Shift+Q**，打开图片按 **Ctrl+O**。偏好设置可修改快捷键、字号、配色、布局和提示词。
+4. 在「识别」内打开权重目录、安装 LaTeX-OCR、下载 MinerU Flash 0.8B，或选择已有 MinerU 模型。图文识别还需选择支持多模态的 `llama-server.exe`。程序包只内置 PaddleOCR。复杂公式建议与原图核对。
+5. **Esc** 隐藏到托盘。点击 **×** 或按 **Alt+F4** 退出并释放本地模型。
+
+详细操作见 [使用指南](docs/USAGE.md)，扩展开发见 [插件说明](docs/PLUGINS.md)。
+
+## 从源码构建
+
+在 Windows x64 上使用 Node.js 24、PowerShell 7 和系统 .NET Framework 4.8 的 C# 编译器。项目路径建议较短。首次构建需要联网获取 npm、NuGet 和 PaddleOCR 的依赖。
+
+```powershell
+npm ci --ignore-scripts
+./scripts/prepare.ps1
+npm run build
+npm test
+npm run pack
+```
+
+- `scripts/prepare.ps1` 校验固定版本的运行库和模型。已有相同的模型时，可传 `-ModelDir 'C:\models\pp-ocrv6-small'` 指定包含两个 ONNX 文件和字典的目录。
+- `npm run build` 在 `dist/PaperLume` 生成可运行程序。重新构建前请从托盘退出旧版。网页、数学字体与图标编译进 EXE，运行时无需 Node.js。仅可选 LaTeX-OCR 组件需要 64 位 Python 3.10–3.12。
+- `npm test` 使用内置短句、合成图和测试目录，覆盖文本处理、多行公式检测和重试、Markdown 往返排版、扩展、OCR、快捷键解析、边界裁剪和偏好保存。保存测试依赖当前 Windows 账户可用的 DPAPI。
+- 可选的 `node scripts/local-smoke.mjs` 需要本机已有 `hymt3`。它在内存生成英文测试图，接入真实的 PaddleOCR 和本机模型，并核对流式译文、数字、单位与公式。它不会截取桌面。
+- `npm run pack` 在 `dist` 中生成程序 ZIP、源码 ZIP 和校验清单。两个压缩包都排除本机的 `local.json` 与 `weights/` 中的可选模型文件。上传公开仓库前检查新加入的扩展和文件，不要提交个人密钥、模型目录或构建缓存。
+
+## 代码结构
+
+| 路径 | 用途 |
+| --- | --- |
+| `src/App.cs`、`Hotkeys.cs` | WinForms、WebView2 消息、托盘、选区和截图 |
+| `src/Engine.cs`、`LocalServer.cs`、`Settings.cs` | 模型请求、流式响应、进程管理与设置 |
+| `src/Ocr.cs` | PP-OCRv6 small 文本检测与识别 |
+| `src/Weights.cs` | 应用相对路径、可选 Flash 主模型和视觉投影的下载与校验 |
+| `src/Scanner.cs`、`Vision.cs`、`Formula*.cs`、`scripts/pix2tex_worker.py` | 识别路由、视觉推理、公式分区、可选依赖及权重校验 |
+| `web/` | 阅读页、主题、提示词、公式保护与渲染 |
+| `plugins/` | 可热加载的声明式插件 |
+| `tests/`、`scripts/` | 回归测试与构建工具 |
+
+## 第三方组件
+
+数学排版使用 [KaTeX](https://github.com/KaTeX/KaTeX)，Markdown 使用 [markdown-it](https://github.com/markdown-it/markdown-it)。本地 OCR 使用 [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) 的 [检测模型](https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx)、[识别模型](https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx) 和字符字典，CPU 推理由 [ONNX Runtime](https://github.com/microsoft/onnxruntime) 提供。默认提示词参考 [Hy-MT3 模型卡](https://huggingface.co/tencent/Hy-MT3-1.8B) 的翻译用法。
+
+可选组件由用户选择安装或指定。[LaTeX-OCR](https://github.com/lukas-blecher/LaTeX-OCR) 使用 pix2tex 0.1.4 和 [v0.0.1 官方权重](https://github.com/lukas-blecher/LaTeX-OCR/releases/tag/v0.0.1)。图文识别可使用 [MinerU](https://github.com/opendatalab/MinerU) Pro 或 [Flash 0.8B](https://huggingface.co/aijiag/MinerU2.5-Flash-0.8B) 的[社区 GGUF 量化版](https://huggingface.co/mradermacher/MinerU2.5-Flash-0.8B-GGUF)。推理程序可以选择 [Ollama](https://docs.ollama.com/import) 或 [llama.cpp](https://github.com/ggml-org/llama.cpp/tree/master/tools/server)。本仓库和发布 ZIP 均不分发这些程序或权重。使用、训练和再分发模型前，请查阅其许可。
+
+项目代码见 [LICENSE](LICENSE)。第三方组件适用各自许可。发布包的 `ThirdParty.txt` 内附许可与声明。
+

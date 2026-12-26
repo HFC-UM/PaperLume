@@ -1,0 +1,9 @@
+{
+  "api": 1,
+  "id": "paperlume.signal",
+  "name": "信号处理术语",
+  "version": "1.0.0",
+  "description": "译为简体中文时，按原文命中情况补充信号处理术语。",
+  "targets": ["zh"],
+  "terms": [["sampling rate","采样率"],["aliasing","混叠"],["beamforming","波束成形"],["channel capacity","信道容量"],["signal-to-noise ratio","信噪比"]]
+}

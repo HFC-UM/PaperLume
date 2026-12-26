@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>纸译 · PaperLume</title>
+<style>/*STYLES*/</style>
+</head>
+<body>
+<header id="titlebar">
+  <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32"><path d="M2 7 16 2l14 5-14 6Z" fill="var(--accent)"/><path d="M2 11l12 5v14L2 24z" fill="var(--accent)" opacity=".72"/><path d="M18 16l12-5-1 13-11 6z" fill="var(--accent)"/><path d="m22 14.4 4-1.65v7.7l-2-1.2-2 2.9z" fill="#efbf72"/></svg>纸译<span>PaperLume</span></div>
+  <nav>
+    <button id="pin" data-icon="pin" title="窗口置顶"></button>
+    <button id="layout" data-icon="layout" title="切换上下或左右对照"></button>
+    <button id="settings" data-icon="gear" title="偏好设置 · Ctrl+,"></button>
+    <span class="sep"></span>
+    <button id="min" data-icon="min" title="最小化"></button>
+    <button id="hide" data-icon="down" title="隐藏到托盘 · Esc"></button>
+    <button id="exit" data-icon="close" title="退出纸译并释放模型 · Alt+F4"></button>
+  </nav>
+</header>
+<main id="pages">
+  <section id="source">
+    <div class="toolbar"><div class="tag"><i></i>原文</div><span id="origin" class="meta">示例</span>
+    <nav><button data-step="-1" data-icon="minus" title="减小原文字号"></button><span id="srcPt"></span><button data-step="1" data-icon="plus" title="增大原文字号"></button><span class="sep"></span>
+      <button id="edit" data-icon="edit" title="编辑原文 · Ctrl+E"></button><button id="copySource" data-icon="copy" title="复制原文"></button></nav></div>
+    <article id="original" tabindex="0" lang="en" aria-label="原文，双击编辑"></article>
+    <textarea id="input" hidden spellcheck="false" maxlength="40000" placeholder="在这里输入或粘贴论文片段，按 Ctrl + Enter 翻译…" aria-label="原文编辑器"></textarea>
+  </section>
+  <div class="divider"></div>
+  <section id="translation">
+    <div class="toolbar"><div class="tag"><i></i>译文</div>
+      <label class="target"><select id="target" aria-label="目标语言"></select><span data-icon="down"></span></label>
+      <nav><button data-step="-1" data-icon="minus" title="减小译文字号"></button><span id="dstPt"></span><button data-step="1" data-icon="plus" title="增大译文字号"></button><span class="sep"></span>
+        <button id="raw" data-icon="code" title="切换译文源码"></button><button id="copyResult" data-icon="copy" title="复制译文"></button></nav></div>
+    <article id="result" tabindex="0" aria-label="译文"></article>
+  </section>
+</main>
+<footer>
+  <button id="model" title="翻译模型"><i></i><span id="status"></span></button>
+  <nav><button id="new" data-icon="new" title="清空并输入 · Ctrl+N"></button>
+    <button id="paste" data-icon="paste" title="粘贴文本或图片并翻译"></button>
+    <button id="image" data-icon="photo" title="打开图片 · Ctrl+O"></button>
+    <button id="capture" data-icon="scan">截图</button>
+    <button id="translate" class="primary" title="Ctrl + Enter"><span>翻译</span><span data-icon="arrow"></span></button></nav>
+</footer>
+<div id="notice" role="status" hidden></div>
+<dialog id="prefs">
+  <div class="modalTitle"><h2>偏好设置</h2><button id="dismiss" title="取消" data-icon="close"></button></div>
+  <nav id="tabs">
+    <button data-tab="modelTab">模型</button><button data-tab="ocrTab">识别</button>
+    <button data-tab="promptTab">翻译</button><button data-tab="lookTab">外观</button>
+    <button data-tab="keysTab">快捷键</button><button data-tab="pluginTab">扩展</button>
+  </nav>
+  <div id="panes">
+    <section id="modelTab">
+      <nav class="segmented"><button id="localBtn">本地模型</button><button id="apiBtn">云端 / API</button></nav>
+      <div id="localPane">
+        <label>推理引擎<select id="runner">
+          <option value="ollama">Ollama · 自动导入 GGUF</option>
+          <option value="llama">llama.cpp · 直接加载 GGUF</option>
+          <option value="shared">已运行的 Ollama · 本机 11434</option>
+        </select></label>
+        <div id="managed">
+          <div class="path" data-path="runnerExe" data-label="启动程序" data-empty="选择 ollama.exe 或 llama-server.exe"></div>
+          <div class="path" data-path="modelFile" data-label="模型文件" data-empty="选择 .gguf 或使用下方已安装模型"></div>
+        </div>
+        <label id="nameRow">Ollama 已安装模型名<input id="localName" spellcheck="false" placeholder="模型名，例如 hymt3"></label>
+        <nav class="loadActions"><button id="unload">释放模型</button><button id="loadModel">保存并加载</button></nav>
+        <details id="storeRow"><summary>指定 Ollama 模型库（可选）</summary><div class="path" data-path="modelStore" data-label="模型库" data-empty="使用 Ollama 默认目录"></div></details>
+        <small id="runHint"></small>
+        <label class="check"><input type="checkbox" id="warmup">启动纸译时预热本地翻译模型</label>
+      </div>
+      <div id="apiPane" hidden>
+        <label>兼容接口地址<input type="url" id="endpoint" placeholder="https://example.com/v1" spellcheck="false" autocomplete="off"></label>
+        <label>云端模型名称<input id="modelName" spellcheck="false"></label>
+        <label>API Key<input type="password" autocomplete="off" id="secret"></label>
+        <label class="check" id="clearRow"><input type="checkbox" id="clearKey">清除已存密钥</label>
+        <small>使用兼容 Chat Completions 的接口。图片在本机识别，正文会发送到此地址。密钥由 Windows 加密保存。</small>
+      </div>
+    </section>
+    <section id="ocrTab" hidden>
+      <label>截图与图片识别<select id="ocrMode">
+        <option value="auto">自动 · 根据内容选择</option>
+        <option value="paddle">快速文字 · PaddleOCR</option>
+        <option value="paper">论文图文 · MinerU 本地视觉模型</option>
+        <option value="mixed">分区识别 · PaddleOCR + LaTeX-OCR</option>
+        <option value="formula">单条公式 · LaTeX-OCR</option>
+      </select></label>
+      <small id="ocrHint"></small>
+      <div class="weightPath">
+        <div><strong>本地权重</strong><small id="weightPath"></small></div>
+        <button id="openWeights" title="打开权重目录">打开目录</button>
+      </div>
+      <details id="latexBox" class="engineBox">
+        <summary>LaTeX-OCR <span id="latexState"></span></summary>
+        <small>框选单条公式，或搭配 PaddleOCR 识别独立公式。多行矩阵和行内公式建议用论文图文模式。</small>
+        <div class="path" data-path="pythonExe" data-label="Python" data-empty="选择 64 位 Python 3.10 – 3.12 的 python.exe"></div>
+        <div class="path" data-path="weightsDir" data-label="导入来源" data-empty="可选 · 包含两个 .pth 文件的文件夹"></div>
+        <small>权重存放在 weights/latexocr（116 MiB）。缺少文件时从 GitHub 下载，Python 环境单独安装。</small>
+        <div class="installRow"><button id="install">安装组件与权重</button><small id="installNote" role="status"></small></div>
+      </details>
+      <details id="visionBox" class="engineBox">
+        <summary>MinerU · 论文图文 <span id="visionState"></span></summary>
+        <label>权重来源<select id="visionSource">
+          <option value="library">纸译权重目录 · Flash 0.8B</option>
+          <option value="files">自行指定模型与投影</option>
+        </select></label>
+        <div class="path" data-path="visionExe" data-label="启动程序" data-empty="选择支持多模态的 llama-server.exe"></div>
+        <div id="visionLibrary">
+          <small id="flashFiles">weights/mineru · Q2_K 主模型 + Q8_0 视觉投影</small>
+          <div class="installRow"><button id="installFlash">下载轻量版</button><small id="flashStatus" role="status"></small></div>
+          <small>社区量化版，适合节省空间。复杂矩阵和小字号建议核对原图，必要时切换到自选模型。</small>
+        </div>
+        <div id="visionManual">
+          <div class="path" data-path="visionFile" data-label="视觉模型" data-empty="MinerU 模型 .gguf"></div>
+          <div class="path" data-path="visionProjector" data-label="视觉投影" data-empty="配套 mmproj 文件 .gguf"></div>
+          <small>可选择原先的 Pro 模型及其配套投影。切换来源时，纸译会记住这两个路径。</small>
+        </div>
+      </details>
+      <small>识别在本机完成。识别模型闲置 90 秒后自动释放。请核对复杂符号，双击原文即可修正。</small>
+    </section>
+    <section id="promptTab" hidden>
+      <label class="check"><input type="checkbox" id="stream">流式显示译文</label>
+      <label class="check"><input type="checkbox" id="joinLines">整理划词与 OCR 产生的论文断行</label>
+      <label>翻译提示词<select id="mode"><option value="paper">论文精读</option><option value="concise">简洁直译</option><option value="custom">自定义</option></select></label>
+      <textarea id="prompt" maxlength="1200" spellcheck="false"></textarea>
+      <small>选择自定义后可编辑。保留 {target} 和 {text}，分别代表目标语言和原文。</small>
+    </section>
+    <section id="lookTab" hidden>
+      <h3>阅读主题</h3><nav id="themes"></nav>
+      <div class="colors">
+       <label><input type="color" id="paper">背景</label><label><input type="color" id="ink">原文颜色</label>
+       <label><input type="color" id="translationColor">译文颜色</label><label><input type="color" id="accent">强调色</label>
+      </div>
+      <label class="range">原文字号<input type="range" min="12" max="36" id="sourceSize"><output id="srcShow"></output></label>
+      <label class="range">译文字号<input type="range" min="12" max="36" id="resultSize"><output id="dstShow"></output></label>
+      <label class="check"><input type="checkbox" id="sideBySide">左右对照排版</label>
+      <div class="preview"><div>Independent measurements</div><div>相互独立的测量</div></div>
+    </section>
+    <section id="keysTab" hidden>
+      <h3>全局快捷键</h3>
+      <small>点击右侧按键框，再按下新的组合键。支持 Ctrl 或 Alt 搭配字母、数字、F1 至 F11，可加 Shift。</small>
+      <label class="keyrow">划词翻译<input id="selection" readonly></label>
+      <label class="keyrow">截图翻译<input id="shot" readonly></label>
+      <label class="keyrow">显示或隐藏纸译<input id="toggle" readonly></label>
+      <small>如果快捷键已被其他程序占用，保存时会提示更换。</small>
+      <h3>窗口内操作</h3>
+      <p>编辑原文　Ctrl + E　　翻译　Ctrl + Enter</p>
+      <p>打开图片　Ctrl + O　　清空输入　Ctrl + N</p>
+      <p>隐藏到托盘　Esc　　退出并释放模型　Alt + F4</p>
+    </section>
+    <section id="pluginTab" hidden>
+      <div class="extHead"><h3>本地扩展</h3><nav><button id="openFolder">打开目录</button><button id="reload">刷新</button></nav></div>
+      <small>将包含 plugin.json 的文件夹放入扩展目录，勾选后保存。扩展会按语言与来源匹配。</small>
+      <div id="pluginList"></div>
+      <button id="example" data-icon="book">查看内置论文示例</button>
+    </section>
+  </div>
+  <div id="dialogNote" hidden></div>
+  <div class="actions"><button id="quit">退出并释放模型</button><nav><button id="cancel">取消</button><button class="primary" id="save">保存设置</button></nav></div>
+</dialog>
+<script>/*APP*/</script></body></html>
