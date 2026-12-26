@@ -1,3 +1,7 @@
+# 声明
+
+2026年圣诞额度重置那天，我让GPT设计了一个自用AI翻译软件。思路很简单：用量化模型在本地8GB显存的4060上跑翻译，针对部分数学公式翻译效果不佳的问题，用一些开源权重参数提升译文展示的质量；最终以Markdown渲染形式呈现翻译结果。除此了这段话之外，其余的都是GPT大人帮我生成的。
+
 # 纸译 PaperLume
 
 给 Windows 论文阅读者用的 AI 翻译小窗。选中文字或框选一段扫描页，原文和译文都能显示 Markdown 与 LaTeX。识别在本机完成。普通文字用 PaddleOCR，独立公式可选 LaTeX-OCR，含行内数学的整段论文可用本地 MinerU 视觉模型。翻译支持本机 Ollama、llama.cpp 和兼容 Chat Completions 的 API。
