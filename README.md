@@ -6,6 +6,25 @@
 
 给 Windows 论文阅读者用的 AI 翻译小窗。选中文字或框选一段扫描页，原文和译文都能显示 Markdown 与 LaTeX。识别在本机完成。普通文字用 PaddleOCR，独立公式可选 LaTeX-OCR，含行内数学的整段论文可用本地 MinerU 视觉模型。翻译支持本机 Ollama、llama.cpp 和兼容 Chat Completions 的 API。
 
+[下载 Windows x64 版](https://github.com/HFC-UM/PaperLume/releases/latest) · [使用指南](docs/USAGE.md) · [插件开发](docs/PLUGINS.md)
+
+## 论文翻译预览
+
+选中可复制的文字按 **Ctrl+Q**，遇到扫描页或复杂公式时按 **Ctrl+Shift+Q** 框选论文段落。下图用 MinerU 识别一段含矩阵和求和符号的正文，左右两栏可按公式编号逐项核对。
+
+![纸译双栏阅读界面，左侧为英文原文，右侧为中文译文，两栏都排版了行内符号和公式（4）至（6）](docs/images/paper.png)
+
+用两栏上方的 **− / +** 分别调节原文和译文字号。窗口较窄时，点击右上角的分栏图标切换为上下对照。
+
+## 配置翻译与识别
+
+点击左下角的模型名或右上角的设置图标，打开「偏好设置」。先配置翻译模型，再按需启用截图识别。
+
+| ① 模型 · 选择翻译服务 | ② 识别 · 配置公式识别 |
+| --- | --- |
+| ![本地模型设置，选择 Ollama 启动程序、GGUF 文件或已安装的模型](docs/images/model.png) | ![截图识别设置，展开 LaTeX-OCR 后可指定 Python 和本地权重](docs/images/ocr.png) |
+| 已安装 Ollama 模型时，直接填写模型名即可。使用在线服务时切换到「云端 / API」。 | 使用 LaTeX-OCR 时选择 `python.exe`，按提示安装组件。使用 MinerU 时展开「论文图文」设置。 |
+
 ## 选择截图识别方案
 
 两套方案任选其一。只用 Ctrl+Q 划词翻译时可以跳过 OCR 配置。

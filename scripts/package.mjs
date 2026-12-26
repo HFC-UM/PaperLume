@@ -7,7 +7,7 @@ const version=JSON.parse(fs.readFileSync("package.json","utf8")).version;
 const sha=buf=>createHash("sha256").update(buf).digest("hex");
 const bin="PaperLume-v"+version+"-windows-x64.zip";
 const source="PaperLume-v"+version+"-source.zip";
-const docs=["weights/latexocr/README.md","weights/mineru/README.md","README.md","docs/USAGE.md","docs/PLUGINS.md","docs/PaddleOCR-LICENSE.txt","LICENSE"];
+const docs=["docs/images/paper.png","docs/images/model.png","docs/images/ocr.png","weights/latexocr/README.md","weights/mineru/README.md","README.md","docs/USAGE.md","docs/PLUGINS.md","docs/PaddleOCR-LICENSE.txt","LICENSE"];
 const bundled=["plugins/typography/plugin.json","plugins/signals/plugin.json"];
 const libs=["Microsoft.ML.OnnxRuntime","Microsoft.Web.WebView2.Core","Microsoft.Web.WebView2.WinForms",
   "onnxruntime","onnxruntime_providers_shared","System.Buffers","System.Memory","System.Numerics.Vectors",
@@ -24,7 +24,7 @@ function pack(name,root,paths){
     const path=root+relative;
     assert.ok(fs.lstatSync(path).isFile(),"Expected a regular file "+path);
     const buf=fs.readFileSync(path);
-    if(!/\.(?:onnx|dll|exe)$/.test(relative)){
+    if(!/\.(?:onnx|dll|exe|png)$/.test(relative)){
       assert.doesNotMatch(buf.toString("utf8"),/[DE]:[\\/](?:LLM|Codexplace|pot)[\\/]|Users[\\/]\d{4,}[\\/]|sk-[a-zA-Z0-9_-]{25,}/i);
     }
     entries["PaperLume/"+relative]=buf;
