@@ -1,6 +1,6 @@
 {
   "name": "paperlume",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Windows AI translation with Markdown, KaTeX and PaddleOCR",
   "scripts": {
     "build": "node build.mjs",
