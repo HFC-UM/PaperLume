@@ -77,6 +77,8 @@
         <label>云端模型名称<input id="modelName" spellcheck="false"></label>
         <label>API Key<input type="password" autocomplete="off" id="secret"></label>
         <label class="check" id="clearRow"><input type="checkbox" id="clearKey">清除已存密钥</label>
+        <button type="button" id="testApi" class="primary">测试连接</button>
+        <small id="apiStatus" role="status">发送一次简短请求，可能消耗额度。</small>
         <small>使用兼容 Chat Completions 的接口。图片在本机识别，正文会发送到此地址。密钥由 Windows 加密保存。</small>
       </div>
     </section>

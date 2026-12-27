@@ -381,7 +381,21 @@ $("install").onclick=()=>{
   if(!paths.pythonExe){notify("请先选择 64 位 Python 3.10 至 3.12 的 python.exe。");return;}
   installState(true,"");send("install",{text:paths.pythonExe,folder:paths.weightsDir});
 };
+let probeId=0;
+function resetProbe(){
+  ++probeId;
+  $("testApi").disabled=false;
+  $("apiStatus").textContent="发送一次简短请求，可能消耗额度。";
+}
+for(const field of ["endpoint","modelName","secret","clearKey","stream"])$(field).addEventListener("input",resetProbe);
+$("testApi").onclick=()=>{
+  $("testApi").disabled=true;
+  $("apiStatus").textContent="正在请求模型…";
+  send("probe",{id:String(++probeId),key:$("secret").value,clearKey:$("clearKey").checked,
+    prefs:{provider:"api",endpoint:$("endpoint").value.trim(),model:$("modelName").value.trim(),stream:$("stream").checked}});
+};
 function openPrefs(id="modelTab"){
+  resetProbe();
   selected=new Set(prefs.plugins);listPlugins();
   $("endpoint").value=prefs.endpoint;$("modelName").value=prefs.model;$("mode").value=prefs.mode;
   $("runner").value=prefs.runner;$("localName").value=prefs.localName;
@@ -472,6 +486,12 @@ function receive(m){
       break;
     case "settings":openPrefs();break;
     case "pin":$("pin").classList.toggle("active",m.value);break;
+    case "probe":
+      if(m.id===String(probeId)){
+        $("testApi").disabled=false;
+        $("apiStatus").textContent=m.text;
+      }
+      break;
     case "saved":prefs=m.prefs;hasKey=m.hasKey;closePrefs();notify(m.loading?"设置已保存，正在准备本地模型…":"设置已保存");break;
     case "record":if(["selection","shot","toggle"].includes(document.activeElement.id))document.activeElement.value=m.text;break;
     case "selfSelection":{

@@ -295,6 +295,7 @@ namespace PaperLume {
                     case "install":Install(m.text,m.folder);break;
                     case "stopInstall":if(install!=null)install.Cancel();break;
                     case "pin":TopMost=pinned=!pinned;Post(new{type="pin",value=pinned});break;
+                    case "probe":Probe(m);break;
                     case "save":Save(m);break;
                     case "quick":
                         prefs.sourceSize=m.sourceSize;prefs.resultSize=m.resultSize;prefs.target=m.target;prefs.Save();break;
@@ -313,6 +314,35 @@ namespace PaperLume {
             }catch(ArgumentException ex){Notice(ex.Message);}
             catch(InvalidOperationException ex){Notice(ex.Message);}
             catch{Notice("操作失败，请检查剪贴板、设置内容与目录权限。");}
+        }
+        CancellationTokenSource probe;
+        async void Probe(MessageData m){
+            if(probe!=null)probe.Cancel();
+            using(var c=new CancellationTokenSource(TimeSpan.FromSeconds(30))){
+                probe=c;
+                string result;
+                bool validating=true;
+                try{
+                    var s=m.prefs;
+                    s.provider="api";
+                    s.Validate();
+                    s.Secret=m.clearKey?"":m.key.Trim();
+                    if(!m.clearKey && s.Secret=="" && prefs.Secret!=""){
+                        if(s.endpoint!=prefs.endpoint)throw new ArgumentException("接口地址已改变，请重新输入 API Key 或勾选清除已存密钥。");
+                        s.Secret=prefs.Secret;
+                    }
+                    validating=false;
+                    var watch=Stopwatch.StartNew();
+                    await engine.Chat(s,"Reply only with OK.",_=>{},c.Token);
+                    result="连接成功 · 模型已回复（"+watch.ElapsedMilliseconds+" ms）。如有修改，请保存设置。";
+                }catch(Exception e){
+                    result=c.IsCancellationRequested?"请求超时（30 秒），请检查网络或稍后重试。":
+                        e is HttpRequestException?"无法连接，请检查网络、代理和接口地址。":
+                        e.GetType()==typeof(InvalidOperationException) || validating && e is ArgumentException?e.Message:
+                        "请检查模型名称、API Key 格式和接口兼容性。";
+                }
+                if(probe==c){probe=null;Post(new{type="probe",id=m.id,text=result});}
+            }
         }
         void Save(MessageData m){
             Settings next=m.prefs;next.Validate();
