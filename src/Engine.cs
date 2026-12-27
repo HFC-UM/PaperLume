@@ -72,7 +72,9 @@ namespace PaperLume {
         public bool CanStart {get{return install!=null && File.Exists(install.ollama);}}
         public bool PreheatDefault {get{return CanStart && install.warmup;}}
         public Engine(){
-            ServicePointManager.SecurityProtocol=SecurityProtocolType.SystemDefault;
+            // Framework csc builds without a target framework attribute can reject
+            // SystemDefault during the TLS handshake, before any HTTP response.
+            ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
             var file=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"local.json");
             if(File.Exists(file)){
                 try{
