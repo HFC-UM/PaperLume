@@ -14,7 +14,7 @@ const libs=["Microsoft.ML.OnnxRuntime","Microsoft.Web.WebView2.Core","Microsoft.
   "System.Runtime.CompilerServices.Unsafe","WebView2Loader"].map(x=>x+".dll");
 const binaries=["PaperLume.exe","pix2tex_worker.py","ThirdParty.txt",...libs,"models/PP-OCRv6_small_det.onnx",
   "models/PP-OCRv6_small_rec.onnx","models/ppocrv6_dict.txt"];
-const src=[...docs,...bundled,".gitignore","package.json","package-lock.json","build.mjs",
+const src=["linux/api.py","linux/paperlume.py","linux/test_api.py","linux/bridge.js","linux/build.mjs","linux/README.md",...docs,...bundled,".gitignore","package.json","package-lock.json","build.mjs",
   "scripts/pix2tex_worker.py",...["scripts","src","web","tests"].flatMap(d=>fs.readdirSync(d).filter(f=>/\.(?:cs|js|mjs|css|html|manifest|ps1)$/.test(f)).map(f=>d+"/"+f))];
 const checks=[];
 function pack(name,root,paths){

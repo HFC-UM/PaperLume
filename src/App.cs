@@ -64,10 +64,11 @@ namespace PaperLume {
                 }catch(IOException){}catch(UnauthorizedAccessException){}
             };
             Shown+=Init;
+            sleepTimer.Tick+=SleepView;
             VisibleChanged+=delegate{ MemoryTarget(); };
             Resize+=delegate{ MemoryTarget(); };
             FormClosed+=(s,e)=>{
-                quitting=true;Cancel();if(install!=null)install.Cancel();if(flashInstall!=null)flashInstall.Cancel();if(listener!=null)listener.Unregister(null);
+                quitting=true;sleepTimer.Dispose();Cancel();if(install!=null)install.Cancel();if(flashInstall!=null)flashInstall.Cancel();if(listener!=null)listener.Unregister(null);
                 if(files!=null)files.Dispose();debounce.Dispose();tray.Visible=false;tray.Dispose();
                 if(keys!=null)keys.Dispose();scanner.Dispose();engine.Dispose();
             };
@@ -116,9 +117,23 @@ namespace PaperLume {
             }));
         }
         void Conceal(){Hide();}
+        readonly System.Windows.Forms.Timer sleepTimer=new System.Windows.Forms.Timer{Interval=15000};
+        async void SleepView(object sender,EventArgs e){
+            if(Visible || quitting){sleepTimer.Stop();return;}
+            if(request!=null || install!=null || flashInstall!=null || probe!=null || listing!=null || snipping)return;
+            sleepTimer.Stop();
+            try{
+                var core=view.CoreWebView2;
+                if(await core.TrySuspendAsync() && !quitting && Visible)core.Resume();
+            }catch(NotImplementedException){}catch(COMException){}catch(InvalidOperationException){}
+        }
         void MemoryTarget(){
             if(!ready || quitting || view.CoreWebView2==null)return;
             try{
+                if(Visible){
+                    sleepTimer.Stop();
+                    if(view.CoreWebView2.IsSuspended)view.CoreWebView2.Resume();
+                }else sleepTimer.Start();
                 view.CoreWebView2.MemoryUsageTargetLevel=prefs.Local && Visible && WindowState!=FormWindowState.Minimized
                     ?CoreWebView2MemoryUsageTargetLevel.Normal:CoreWebView2MemoryUsageTargetLevel.Low;
             }catch(NotImplementedException){}catch(COMException){}

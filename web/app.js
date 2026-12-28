@@ -6,7 +6,7 @@ import {langs,plan,prompts,language,validatePlugins} from "./translate.js";
 import {setIcon} from "./icons.js";
 const $=id=>document.getElementById(id);
 const all=query=>Array.from(document.querySelectorAll(query));
-const host=window.chrome?.webview;
+const host=window.paperHost??window.chrome?.webview;
 const send=(type,fields={})=>host?.postMessage({type,...fields});
 const exampleEn="**Signal averaging.** For $N$ independent samples with variance $\\sigma^2$, the standard deviation of the mean is\n\n\\[\\operatorname{SD}(\\bar{x})=\\frac{\\sigma}{\\sqrt{N}}\\]";
 const exampleZh="**信号平均。** 若 $N$ 个样本相互独立，且方差均为 $\\sigma^2$，则样本均值的标准差为\n\n\\[\\operatorname{SD}(\\bar{x})=\\frac{\\sigma}{\\sqrt{N}}\\]";
@@ -162,7 +162,7 @@ function sample(stop=true){
   cancel(stop);setSource(exampleEn,"sample");result(exampleZh);$("result").scrollTop=0;
 }
 function chat(prompt,onText){
-  if(!host)throw Error("请从 Windows 桌面程序启动翻译。");
+  if(!host)throw Error("请从纸译桌面程序启动翻译。");
   return new Promise((resolve,reject)=>{
     const id=String(++sequence);active={id,resolve,reject,onText};
     send("chat",{id,text:prompt});

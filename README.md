@@ -6,7 +6,11 @@
 
 # 纸译 PaperLume (解决公式翻译不全的问题)
 
-给 Windows 论文阅读者用的 AI 翻译小窗。选中文字或框选一段扫描页，原文和译文都能显示 Markdown 与 LaTeX。默认在本机识别。可在「云端 / API」开启图片输入，将截图、打开或粘贴的图片发送给多模态模型识别正文与公式。普通文字用 PaddleOCR，独立公式可选 LaTeX-OCR，含行内数学的整段论文可用本地 MinerU 视觉模型。翻译支持本机 Ollama、llama.cpp 和兼容 Chat Completions 的 API。
+面向论文阅读的 AI 翻译小窗，提供 Windows 版和 [Linux 桌面预览版](linux/README.md)。
+
+**Linux 用户**可通过 GTK 3 和 WebKitGTK 使用双栏翻译、Markdown、LaTeX、术语插件、云端 API 和已运行的本地兼容服务。划词与截图通过桌面快捷键调用，普通图片使用 Tesseract。请参阅 [安装步骤与功能差异](linux/README.md)。
+
+**Windows 版**支持以下功能。选中文字或框选一段扫描页，原文和译文都能显示 Markdown 与 LaTeX。默认在本机识别。可在「云端 / API」开启图片输入，将截图、打开或粘贴的图片发送给多模态模型识别正文与公式。普通文字用 PaddleOCR，独立公式可选 LaTeX-OCR，含行内数学的整段论文可用本地 MinerU 视觉模型。翻译支持本机 Ollama、llama.cpp 和兼容 Chat Completions 的 API。
 
 [下载 Windows x64 版](https://github.com/HFC-UM/PaperLume/releases/latest) · [使用指南](docs/USAGE.md) · [插件开发](docs/PLUGINS.md)
 
@@ -96,7 +100,7 @@
 
 [识别方案的配置与使用步骤](docs/USAGE.md)
 
-## 运行
+## Windows 运行
 
 1. 在 Windows x64 上完整解压发布包，双击 `PaperLume.exe`。请保留同目录的 DLL、`models` 和 `plugins`。运行需要 .NET Framework 4.8、[WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) 和 Microsoft Visual C++ x64 运行库。
 2. 点击左下角模型名，选择「本地模型」或「云端 / API」。本地可选择 `ollama.exe` 和 GGUF 导入，也可选择 `llama-server.exe` 直接加载 GGUF。已有 Ollama 模型可直接填名称。启动程序、翻译模型和云端账号需自行准备。

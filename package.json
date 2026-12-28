@@ -4,6 +4,7 @@
   "description": "Windows AI translation with Markdown, KaTeX and PaddleOCR",
   "scripts": {
     "build": "node build.mjs",
+    "build:linux": "node linux/build.mjs",
     "test": "node --test tests/*.test.js && node scripts/check.mjs",
     "pack": "node scripts/package.mjs"
   },
