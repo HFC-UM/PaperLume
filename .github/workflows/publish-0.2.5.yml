@@ -1,0 +1,42 @@
+name: Publish PaperLume v0.2.5
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-0.2.5.yml']
+permissions:
+  contents: read
+jobs:
+  release:
+    if: github.repository == 'HFC-UM/PaperLume' && github.event.head_commit.message == 'Release PaperLume v0.2.5 with private LAN HTTP support'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit
+      - run: ./scripts/prepare.ps1
+      - run: npm run build
+      - run: npm test
+      - run: npm run pack
+      - name: Publish checked packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: |
+            纸译现已支持通过 HTTP 直连可信局域网内的 OpenAI 兼容翻译服务。可填写根地址、/v1 或完整的 /v1/chat/completions 路径。
+            
+            - 支持 10.0.0.0/8、172.16.0.0/12 和 192.168.0.0/16 私有 IPv4 地址。
+            - 保留 v0.2.4 的完整界面、截图翻译、本机 HTTP 和 HTTPS 支持。
+            - 公网地址仍需使用 HTTPS。HTTP 会明文传输密钥和翻译内容，仅限可信网络使用。
+            
+            Windows x64 用户请下载 PaperLume-v0.2.5-windows-x64.zip，完整解压后运行 PaperLume.exe。
+        run: |
+          Set-Content -LiteralPath release.md -Value $env:NOTES -Encoding utf8
+          gh release create v0.2.5 dist/PaperLume-v0.2.5-windows-x64.zip dist/PaperLume-v0.2.5-source.zip dist/SHA256SUMS.txt --target $env:GITHUB_SHA --title "纸译 PaperLume v0.2.5 · 局域网翻译支持" --notes-file release.md
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          gh release view v0.2.5 --json url,assets
