@@ -114,7 +114,7 @@ weights/
 {text}
 ~~~
 
-支持 OpenAI 兼容 Chat Completions。填写根地址时自动附加 `/v1/chat/completions`，也可填写到 `/v1` 或完整接口路径。本机可用 HTTP，远程使用 HTTPS。不支持的流式接口可关闭「流式输出」。密钥存储使用当前 Windows 账户的 DPAPI。更换服务主机时请重新填写或清除密钥。
+支持 OpenAI 兼容 Chat Completions。填写根地址时自动附加 `/v1/chat/completions`，也可填写到 `/v1` 或完整接口路径。本机及可信局域网的私有 IPv4 地址（10.0.0.0/8、172.16.0.0/12、192.168.0.0/16）可用 HTTP，私有地址直连。HTTP 会明文传输密钥和译文，建议优先使用 HTTPS。其他地址必须使用 HTTPS。不支持的流式接口可关闭「流式输出」。密钥存储使用当前 Windows 账户的 DPAPI。更换服务主机时请重新填写或清除密钥。
 
 ### 本地模型
 
@@ -133,3 +133,7 @@ weights/
 - 设置保存到 `%LOCALAPPDATA%\PaperLume\preferences.json`，WebView2 的运行数据保存在同级 WebView2 目录。纸译不建立翻译历史库。空闲约 90 秒后会释放 OCR 会话。
 - 按 Esc 或点标题栏向下箭头隐藏到托盘，保留全局热键。点击右上角 ×、按 Alt + F4 或在托盘菜单选「退出纸译」可完整退出。
 
+
+## 启动故障
+
+WebView2 初始化失败或 12 秒内未就绪时，纸译会自动进入简易文本翻译模式，沿用已保存的服务。也可运行 `PaperLume.exe --basic` 直接进入。截图、划词和偏好设置需要完整界面。修复 WebView2 后重新启动纸译即可重试。

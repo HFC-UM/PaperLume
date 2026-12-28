@@ -40,12 +40,19 @@ namespace PaperLume {
 #endif
         public static string FileName {get{return Path.Combine(Root,"preferences.json");}}
         internal string Secret="";
+        internal static bool PrivateIPv4(Uri u){
+            // Only literal RFC 1918 addresses. Never rely on DNS for this decision.
+            if(u.HostNameType!=UriHostNameType.IPv4)return false;
+            var ip=System.Net.IPAddress.Parse(u.Host).GetAddressBytes();
+            return ip[0]==10 || (ip[0]==172 && ip[1]>=16 && ip[1]<=31)
+                || (ip[0]==192 && ip[1]==168);
+        }
         public Uri Address(){
             Uri u;
             if(!Uri.TryCreate(endpoint.Trim().TrimEnd('/'),UriKind.Absolute,out u) ||
-                !(u.Scheme=="https" || (u.Scheme=="http" && u.IsLoopback)) ||
+                !(u.Scheme=="https" || (u.Scheme=="http" && (u.IsLoopback || PrivateIPv4(u)))) ||
                 !string.IsNullOrEmpty(u.UserInfo) || u.Query!="" || u.Fragment!="")
-                throw new ArgumentException("地址需要使用 HTTPS 或本机 HTTP，请单独填写密钥。");
+                throw new ArgumentException("请使用 HTTPS，或仅在本机和可信局域网私有 IPv4 地址上使用 HTTP。密钥请单独填写。");
             if (u.AbsolutePath.EndsWith("/chat/completions"))return u;
             return new Uri(u.AbsoluteUri.TrimEnd('/')+(u.AbsolutePath=="/"?"/v1":"")+"/chat/completions");
         }

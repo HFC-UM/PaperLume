@@ -32,7 +32,16 @@ class NativeTest {
         Check(cfg.Address().AbsolutePath=="/v1/chat/completions","Root API expansion");
         bool blocked=false;
         try{new Settings{endpoint="http://example.test"}.Validate();}catch(ArgumentException){blocked=true;}
-        Check(blocked,"Plain HTTP limited to loopback");
+        Check(blocked,"Reject public HTTP host");
+        foreach(var host in new[]{"10.1.2.3","172.16.0.1","172.31.255.254","192.168.1.1"}){
+            var url="http://"+host+":8000/v1/chat/completions";
+            Check(new Settings{endpoint=url}.Address().AbsoluteUri==url,"Private HTTP "+host);
+        }
+        foreach(var host in new[]{"172.15.0.1","172.32.0.1","192.169.0.1","11.0.0.1","10.1.2.3.example","user@10.1.2.3","10.1.2.3/?key=x","10.1.2.3/#x"}){
+            blocked=false;
+            try{new Settings{endpoint="http://"+host}.Address();}catch(ArgumentException){blocked=true;}
+            Check(blocked,"Reject unsafe HTTP address "+host);
+        }
         blocked=false;
         try{new Settings{mode="custom",prompt="{text}"}.Validate();}catch(ArgumentException){blocked=true;}
         Check(blocked,"Prompt variables");
