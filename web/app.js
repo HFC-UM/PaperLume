@@ -1,3 +1,4 @@
+import {defaults,actions,shortcut,duplicate} from "./shortcuts.js";
 import {render} from "./render.js";
 import {paperMath} from "./math.js";
 import {mixedMarkdown} from "./mixed.js";
@@ -93,10 +94,18 @@ function status(message){
   $("status").textContent=message||(warming?"加载本地模型…":modelTitle());
   $("model").classList.toggle("busy",busy);
 }
+function keyHint(title,key){return key?title+" · "+key:title;}
+function translateHint(){return prefs.translateKey?"按 "+prefs.translateKey+" 翻译":"点击翻译按钮";}
 function apply(){
   appearance(prefs);$("target").value=prefs.target;
-  $("capture").title="截图翻译 · "+prefs.capture;
-  $("model").title=modelTitle()+" · "+prefs.selection+" 划词翻译";
+  $("capture").title=keyHint("截图翻译",prefs.capture);
+  $("edit").title=keyHint(editing?"预览原文":"编辑原文",prefs.editKey);
+  $("translate").title=keyHint("翻译或停止",prefs.translateKey);
+  $("new").title=keyHint("清空并输入",prefs.newKey);
+  $("image").title=keyHint("打开图片",prefs.imageKey);
+  $("settings").title=keyHint("偏好设置",prefs.settingsKey);
+  $("input").placeholder="在这里输入或粘贴论文片段，"+translateHint()+"…";
+  $("model").title=keyHint(modelTitle(),prefs.selection?prefs.selection+" 划词翻译":"");
   if(!busy)status();
 }
 function setBusy(state,message){
@@ -126,7 +135,7 @@ function editor(enabled,focus=true){
   editing=enabled;
   $("input").hidden=!enabled;$("original").hidden=enabled;
   $("edit").classList.toggle("active",enabled);
-  $("edit").title=enabled?"预览原文":"编辑原文 · Ctrl+E";setIcon($("edit"),enabled?"check":"edit");
+  $("edit").title=keyHint(enabled?"预览原文":"编辑原文",prefs.editKey);setIcon($("edit"),enabled?"check":"edit");
   if(enabled && focus)$("input").focus();
   if(!enabled){
     original=paperMath($("input").value);
@@ -230,7 +239,7 @@ $("original").ondblclick=()=>$("edit").click();
 $("input").oninput=()=>{
   if(busy)cancel();
   source="manual";$("origin").textContent="输入";$("copySource").disabled=!$("input").value;
-  result("","按 Ctrl + Enter 翻译");
+  result("",translateHint());
 };
 $("target").onchange=()=>{
   prefs.target=$("target").value;quick();
@@ -254,9 +263,10 @@ document.addEventListener("keydown",e=>{
   if($("prefs").open)return;
   if(e.key==="Escape"){
     if(busy)cancel();else if(editing&&$("input").value)editor(false);else send("hide");
-  }else if(e.ctrlKey && !e.altKey){
-    const action={KeyO:"image",KeyE:"edit",KeyN:"new",Comma:"settings",Enter:"translate",NumpadEnter:"translate"}[e.code];
-    if(action){e.preventDefault();$(action).click();}
+  }else if(prefs){
+    const combo=shortcut(e);
+    const field=combo && Object.keys(actions).find(id=>prefs[id]===combo);
+    if(field){e.preventDefault();if(!e.repeat)$(actions[field]).click();}
   }
 });
 
@@ -424,6 +434,8 @@ function openPrefs(id="modelTab"){
   custom=prefs.prompt||prompts.paper;preset();
   for(const id of ["warmup","joinLines","stream","sideBySide"])$(id).checked=prefs[id];
   for(const key of ["paper","ink","accent","sourceSize","resultSize","selection","toggle"])$(key).value=prefs[key];
+  $("keyError").hidden=true;
+  for(const id of Object.keys(actions))$(id).value=prefs[id]??defaults[id];
   $("translationColor").value=prefs.translation;$("shot").value=prefs.capture;
   look();tab(id);$("prefs").showModal();
 }
@@ -433,19 +445,40 @@ $("settings").onclick=()=>openPrefs("lookTab");$("model").onclick=()=>openPrefs(
 $("cancel").onclick=$("dismiss").onclick=closePrefs;
 $("example").onclick=()=>{closePrefs();sample();};
 $("openFolder").onclick=()=>send("folder");$("reload").onclick=()=>send("plugins");
-for(const id of ["selection","shot","toggle"]){
-  $(id).onfocus=()=>send("record",{text:"on"});
-  $(id).onblur=()=>send("record",{text:"off"});
-  $(id).onkeydown=e=>{
+const keyFields=Object.keys(defaults);
+function keyError(text){
+  $("keyError").textContent=text;$("keyError").hidden=!text;
+}
+function validateKeys(){
+  const conflict=duplicate(keyFields.map(id=>$(id).value));
+  keyError(conflict?conflict+" 已分配给多个操作，请换一个按键。":"");
+  return !conflict;
+}
+function recordKey(field,value){
+  field.value=value;
+  validateKeys();
+}
+for(const id of keyFields){
+  const field=$(id);
+  field.placeholder="未设置";
+  field.onfocus=()=>send("record",{text:"on"});
+  field.onblur=()=>send("record",{text:"off"});
+  field.onkeydown=e=>{
     if(e.key==="Tab" || e.key==="Escape")return;
     e.preventDefault();
-    if(!e.ctrlKey && !e.altKey)return;
-    const key=e.code.replace(/^(Digit|Key)/,"");
-    if(!/^([A-Z0-9]|F[1-9]|F1[01])$/.test(key))return;
-    $(id).value=[e.ctrlKey&&"Ctrl",e.altKey&&"Alt",e.shiftKey&&"Shift",key].filter(Boolean).join("+");
+    if(e.repeat || ["Control","Alt","Shift","Meta"].includes(e.key))return;
+    if(e.key==="Backspace" || e.key==="Delete")return recordKey(field,"");
+    const value=shortcut(e);
+    if(value)recordKey(field,value);
+    else keyError("不支持此按键，请换一个组合。");
   };
 }
+$("resetKeys").onclick=()=>{
+  for(const id of keyFields)$(id).value=defaults[id];
+  keyError("");
+};
 function save(load=false){
+  if(!validateKeys()){tab("keysTab");$("keyError").scrollIntoView({block:"nearest"});return;}
   const {weightsDir,...selectedPaths}=paths;
   const mode=$("ocrMode").value;
   if(mode!==prefs.ocrMode && (mode==="formula"||mode==="mixed") && !installed){
@@ -460,7 +493,8 @@ function save(load=false){
   }
   const runner=$("runner").value;
   if(runner==="shared"){selectedPaths.modelFile="";selectedPaths.runnerExe="";}
-  const next={...prefs,...look(),...selectedPaths,provider:profile,runner,visionSource,ocrMode:$("ocrMode").value,localName:$("localName").value.trim(),
+  const bindings=Object.fromEntries(Object.keys(actions).map(id=>[id,$(id).value]));
+  const next={...prefs,...bindings,...look(),...selectedPaths,provider:profile,runner,visionSource,ocrMode:$("ocrMode").value,localName:$("localName").value.trim(),
     endpoint:$("endpoint").value.trim(),model:$("modelName").value.trim(),
     selection:$("selection").value,capture:$("shot").value,toggle:$("toggle").value,mode:$("mode").value,prompt:custom,
     warmup:$("warmup").checked,thinking:$("thinking").value,effort:$("effort").value,stream:$("stream").checked,joinLines:$("joinLines").checked,plugins:[...selected]};
@@ -506,7 +540,8 @@ function receive(m){
       }
       break;
     case "saved":prefs=m.prefs;hasKey=m.hasKey;closePrefs();notify(m.loading?"设置已保存，正在准备本地模型…":"设置已保存");break;
-    case "record":if(["selection","shot","toggle"].includes(document.activeElement.id))document.activeElement.value=m.text;break;
+    case "keyError":tab("keysTab");keyError(m.text);$("keyError").scrollIntoView({block:"nearest"});break;
+    case "record":if(keyFields.includes(document.activeElement.id))recordKey(document.activeElement,m.text);break;
     case "selfSelection":{
       const el=$("input");
       const selection=editing?el.value.slice(el.selectionStart,el.selectionEnd):window.getSelection().toString();

@@ -393,6 +393,7 @@ namespace PaperLume {
             next.Secret=m.clearKey?"":m.key.Trim()!=""?m.key.Trim():prefs.Secret;
             bool change=next.selection!=prefs.selection || next.capture!=prefs.capture || next.toggle!=prefs.toggle;
             string errors=change?keys.Apply(next):"";
+            if(errors!="")Post(new{type="keyError",text=errors});
             if(errors!=""){keys.Apply(prefs);throw new ArgumentException(errors+"，请换一个组合键。");}
             try{next.Save();}catch{if(change)keys.Apply(prefs);throw;}
             bool switched=changed||next.endpoint!=prefs.endpoint||next.model!=prefs.model;

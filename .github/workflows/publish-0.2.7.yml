@@ -1,0 +1,46 @@
+name: Publish PaperLume v0.2.7
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-0.2.7.yml']
+permissions:
+  contents: read
+jobs:
+  release:
+    if: github.repository == 'HFC-UM/PaperLume' && github.event.head_commit.message == 'Release PaperLume v0.2.7 with customizable shortcuts and window restoration'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit
+      - run: ./scripts/prepare.ps1
+      - run: npm run build
+      - run: npm test
+      - run: npm run pack
+      - name: Publish checked packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: |
+            - 在偏好设置的快捷键页修改三项全局操作和五项窗口内操作，可用 F1–F11 单键，支持清除、冲突提示和恢复默认。
+            - 修复截图后主窗口可能停留在屏幕外的问题，划词和截图翻译保留上次拖动的位置。
+            - 下载 Windows x64 ZIP，完整解压后运行 PaperLume.exe。原有快捷键配置会保留。
+        run: |
+          Set-Content -LiteralPath release.md -Value $env:NOTES -Encoding utf8
+          gh release create v0.2.7 dist/PaperLume-v0.2.7-windows-x64.zip dist/PaperLume-v0.2.7-source.zip dist/SHA256SUMS.txt --target $env:GITHUB_SHA --title "纸译 PaperLume v0.2.7 · 自定义快捷键与窗口恢复" --notes-file release.md
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          gh release view v0.2.7 --json url,assets
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $ErrorActionPreference = 'Stop'
+          $latest = gh api repos/HFC-UM/PaperLume/releases/latest | ConvertFrom-Json
+          if ($latest.tag_name -ne 'v0.2.7' -or $latest.draft -or $latest.assets.Count -ne 3) { throw 'Release not ready' }
+          foreach ($file in 'PaperLume-v0.2.7-windows-x64.zip','PaperLume-v0.2.7-source.zip','SHA256SUMS.txt') {
+            $asset = $latest.assets | Where-Object name -eq $file
+            if ($asset.state -ne 'uploaded' -or $asset.digest -ne ('sha256:' + (Get-FileHash "dist/$file").Hash)) { throw "Invalid asset $file" }
+          }

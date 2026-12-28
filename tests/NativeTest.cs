@@ -70,9 +70,15 @@ class NativeTest {
         Check(Snip.Box(new Rectangle(0,0,800,600),new Point(780,620),new Point(-1,510))==new Rectangle(0,510,780,90),"Clipped reverse-direction crop");
         Check(Json.Pack(Plugins.Read()).Contains("paperlume.signal"),"Native plugin discovery");
         Check(Settings.Root==Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"test-preferences"),"Isolated settings");
+        Check(Hotkeys.TryParse("F8",out mods,out vk) && mods==0x4000 && vk==119,"Single function key");
+        Check(Hotkeys.TryParse("Alt+Enter",out mods,out vk) && vk==13,"Enter shortcut");
+        Check(!Hotkeys.TryParse("Alt+F4",out mods,out vk),"Protect exit shortcut");
+        cfg.capture="F8";cfg.toggle="";cfg.editKey="Ctrl+Alt+E";cfg.translateKey="F9";
         cfg.Save();cfg.Save();
         Check(!File.ReadAllText(Settings.FileName).Contains(cfg.Secret),"No plaintext key on disk");
         var reloaded=Settings.Load();
+        Check(reloaded.capture=="F8" && reloaded.toggle=="" && reloaded.editKey=="Ctrl+Alt+E" &&
+              reloaded.translateKey=="F9","Persist custom and disabled shortcuts");
         Check(reloaded.Secret==cfg.Secret && reloaded.paper==cfg.paper && reloaded.sourceSize==23 && reloaded.resultSize==16 &&
              reloaded.target==cfg.target && reloaded.sideBySide && reloaded.plugins[0]==cfg.plugins[0],"DPAPI and settings round-trip");
     }

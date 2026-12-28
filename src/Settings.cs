@@ -31,6 +31,7 @@ namespace PaperLume {
         public string mode="paper",prompt="",selection="Ctrl+Q",capture="Ctrl+Shift+Q",toggle="Ctrl+Alt+Q";
         public string paper="#FFFEFA",ink="#303533",translation="#173F37",accent="#136D5B";
         public int sourceSize=17,resultSize=18;
+        public string editKey="Ctrl+E",translateKey="Ctrl+Enter",imageKey="Ctrl+O",newKey="Ctrl+N",settingsKey="Ctrl+,";
         public string thinking="auto",effort="default";
         public bool warmup=false,joinLines=true,stream=true,sideBySide=false;
         public string[] plugins=new string[0];

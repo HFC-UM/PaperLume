@@ -23,6 +23,7 @@ namespace PaperLume {
             var errors=new List<string>();int index=0;
             foreach(string shortcut in new[]{s.selection,s.capture,s.toggle}){
                 index++;
+                if(shortcut=="")continue;
                 uint mods,vk;
                 if(!TryParse(shortcut,out mods,out vk))errors.Add("不支持 "+shortcut);
                 else if(RegisterHotKey(h,index,mods,vk))registered.Add(index);
@@ -41,11 +42,13 @@ namespace PaperLume {
             }
             string key=parts[parts.Length-1];
             if(key.Length==1 && ((key[0]>='A'&&key[0]<='Z')||(key[0]>='0'&&key[0]<='9')))vk=key[0];
+            else if(key=="Enter")vk=13;
+            else if(key==",")vk=188;
             else if(key.StartsWith("F")){
                 int number;
                 if(int.TryParse(key.Substring(1),out number)&&number>=1&&number<=11)vk=(uint)(111+number);
             }
-            return vk!=0 && (mods&3)!=0 && !((mods&7)==2 && (key=="C"||key=="V"||key=="X"));
+            return vk!=0 && ((mods&3)!=0 || (vk>=112 && vk<=122)) && !((mods&7)==1 && vk==115) && !((mods&7)==2 && (key=="C"||key=="V"||key=="X"));
         }
         [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetClassName(IntPtr wnd,System.Text.StringBuilder name,int max);
         static bool IsConsole(IntPtr foreground){

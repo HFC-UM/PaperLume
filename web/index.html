@@ -157,14 +157,19 @@
     </section>
     <section id="keysTab" hidden>
       <h3>全局快捷键</h3>
-      <small>点击右侧按键框，再按下新的组合键。支持 Ctrl 或 Alt 搭配字母、数字、F1 至 F11，可加 Shift。</small>
+      <small id="keyError" role="alert" hidden></small>
+      <small>点击按键框录入。可直接按 F1–F11，或用 Ctrl、Alt 搭配字母、数字、逗号、Enter 或功能键，可加 Shift。按退格或 Delete 清除。</small>
       <label class="keyrow">划词翻译<input id="selection" readonly></label>
       <label class="keyrow">截图翻译<input id="shot" readonly></label>
       <label class="keyrow">显示或隐藏纸译<input id="toggle" readonly></label>
       <small>如果快捷键已被其他程序占用，保存时会提示更换。</small>
       <h3>窗口内操作</h3>
-      <p>编辑原文　Ctrl + E　　翻译　Ctrl + Enter</p>
-      <p>打开图片　Ctrl + O　　清空输入　Ctrl + N</p>
+      <label class="keyrow">编辑或预览原文<input id="editKey" readonly></label>
+      <label class="keyrow">翻译或停止<input id="translateKey" readonly></label>
+      <label class="keyrow">打开图片<input id="imageKey" readonly></label>
+      <label class="keyrow">清空并输入<input id="newKey" readonly></label>
+      <label class="keyrow">偏好设置<input id="settingsKey" readonly></label>
+      <button type="button" id="resetKeys">恢复默认快捷键</button>
       <p>隐藏到托盘　Esc　　退出并释放模型　Alt + F4</p>
     </section>
     <section id="pluginTab" hidden>
