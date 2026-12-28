@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
@@ -119,6 +120,29 @@ namespace PaperLume {
             var part=choice.delta??choice.message;
             return part==null?"":part.content??"";
         }
+        class Catalog { public Entry[] data{get;set;} }
+        class Entry { public string id{get;set;} }
+        public async Task<string[]> Models(Settings s,CancellationToken token){
+            var endpoint=new Uri(s.Address(),"../models");
+            var client=endpoint.IsLoopback || (endpoint.Scheme=="http" && Settings.PrivateIPv4(endpoint))?local:remote;
+            using(var request=new HttpRequestMessage(HttpMethod.Get,endpoint)){
+                if(endpoint.Host=="api.anthropic.com"){
+                    request.Headers.Add("anthropic-version","2023-06-01");
+                    request.Headers.Add("x-api-key",s.Secret);
+                }else if(s.Secret.Length>0)request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",s.Secret);
+                using(var response=await client.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,token))
+                using(token.Register(()=>response.Dispose())){
+                    int code=(int)response.StatusCode;
+                    if(!response.IsSuccessStatusCode)throw new InvalidOperationException("HTTP "+code+
+                        (code==401||code==403?" · 请检查密钥和权限。":code==429?" · 请稍后再试。":" · 无法查询，请手动填写模型 ID。"));
+                    await response.Content.LoadIntoBufferAsync(2*1024*1024);
+                    var catalog=Json.Parse<Catalog>(await response.Content.ReadAsStringAsync());
+                    return (catalog==null || catalog.data==null?new Entry[0]:catalog.data)
+                        .Where(x=>x!=null && !String.IsNullOrWhiteSpace(x.id) && x.id.Length<=128 && !x.id.Any(Char.IsControl))
+                        .Select(x=>x.id.Trim()).Distinct().OrderBy(x=>x,StringComparer.OrdinalIgnoreCase).Take(5000).ToArray();
+                }
+            }
+        }
         public Task<string> Chat(Settings s,string prompt,Action<string> progress,CancellationToken token){
             return Complete(s,prompt,progress,token);
         }
@@ -146,6 +170,7 @@ namespace PaperLume {
                 var body=new System.Collections.Generic.Dictionary<string,object>{
                     {"model",name},{"messages",new[]{new{role="user",content=prompt}}},{"stream",s.stream}
                 };
+                if(endpoint.Host=="api.anthropic.com")body["max_tokens"]=4096;
                 if(fast)body["chat_template_kwargs"]=new{enable_thinking=false};
                 if(!s.Local && (s.thinking=="on" || s.thinking=="off")){
                     bool enabled=s.thinking=="on";

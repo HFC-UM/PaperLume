@@ -32,7 +32,39 @@ class OcrTest {
         }
         Console.WriteLine("PASS OCR multiline regions, retry checks, display rows and tags");
     }
+    static void CheckCatalog(){
+        var socket=new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback,0);
+        socket.Start();
+        try{
+            int port=((System.Net.IPEndPoint)socket.LocalEndpoint).Port;
+            var server=System.Threading.Tasks.Task.Run(()=>{
+                using(var client=socket.AcceptTcpClient())
+                using(var stream=client.GetStream()){
+                    client.ReceiveTimeout=5000;
+                    var reader=new System.IO.StreamReader(stream);
+                    var path=reader.ReadLine();
+                    bool auth=false;
+                    string header;
+                    while(!String.IsNullOrEmpty(header=reader.ReadLine()))
+                        if(header=="Authorization: Bearer sample")auth=true;
+                    string json=@"{""data"":[{""id"":""z""},{""id"":""a""},{""id"":""a""},{}]}";
+                    var bytes=System.Text.Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "+json.Length+"\r\n\r\n"+json);
+                    stream.Write(bytes,0,bytes.Length);
+                    if(!auth || path!="GET /custom/v1/models HTTP/1.1")throw new Exception("Catalog request");
+                }
+            });
+            using(var engine=new Engine())
+            using(var limit=new CancellationTokenSource(5000)){
+                var s=new Settings{endpoint="http://127.0.0.1:"+port+"/custom/v1/chat/completions",Secret="sample"};
+                var ids=engine.Models(s,limit.Token).GetAwaiter().GetResult();
+                server.GetAwaiter().GetResult();
+                if(String.Join(",",ids)!="a,z")throw new Exception("Catalog results");
+                Console.WriteLine("PASS model catalog");
+            }
+        }finally{socket.Stop();}
+    }
     static void Main(){
+        CheckCatalog();
         try{CheckMath();}catch(Exception ex){
             Console.Error.WriteLine("Math check failed: "+ex.GetType().Name+" "+ex.Message);
             Environment.ExitCode=1;return;

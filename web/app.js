@@ -401,6 +401,40 @@ $("install").onclick=()=>{
   if(!paths.pythonExe){notify("请先选择 64 位 Python 3.10 至 3.12 的 python.exe。");return;}
   installState(true,"");send("install",{text:paths.pythonExe,folder:paths.weightsDir});
 };
+let listId=0;
+function resetList(){
+  ++listId;
+  $("fetchModels").disabled=false;
+  $("modelList").replaceChildren();
+  $("modelList").hidden=true;
+  $("modelsHint").textContent="填写地址和密钥后获取模型，也可手动输入。";
+}
+function matchVendor(){
+  const url=$("endpoint").value.trim().replace(/\/+$/,"");
+  $("kimiHint").hidden=url!=="https://api.kimi.com/coding/v1";
+  $("apiVendor").value=Array.from($("apiVendor").options).some(o=>o.value===url)?url:"";
+}
+$("apiVendor").onchange=()=>{
+  $("endpoint").value=$("apiVendor").value;
+  $("endpoint").dispatchEvent(new Event("input"));
+  if(!$("endpoint").value)$("endpoint").focus();
+};
+$("endpoint").addEventListener("input",()=>{
+  matchVendor();
+  $("secret").value="";
+  $("secret").placeholder=hasKey && $("endpoint").value.trim()===prefs.endpoint?"已保存 · 留空不变":"请输入此地址的密钥";
+  $("modelName").value="";
+});
+for(const id of ["endpoint","secret","clearKey"])$(id).addEventListener("input",resetList);
+$("fetchModels").onclick=()=>{
+  $("fetchModels").disabled=true;
+  $("modelsHint").textContent="正在查询…";
+  send("models",{id:String(++listId),text:$("endpoint").value.trim(),key:$("secret").value,clearKey:$("clearKey").checked});
+};
+$("modelList").onchange=()=>{
+  $("modelName").value=$("modelList").value;
+  resetProbe();
+};
 let probeId=0;
 function resetProbe(){
   ++probeId;
@@ -417,7 +451,7 @@ $("testApi").onclick=()=>{
 function openPrefs(id="modelTab"){
   resetProbe();
   selected=new Set(prefs.plugins);listPlugins();
-  $("endpoint").value=prefs.endpoint;$("modelName").value=prefs.model;$("mode").value=prefs.mode;
+  $("endpoint").value=prefs.endpoint;matchVendor();resetList();$("modelName").value=prefs.model;$("mode").value=prefs.mode;
   $("runner").value=prefs.runner;$("localName").value=prefs.localName;
   $("thinking").value=prefs.thinking;$("thinking").onchange();
   $("effort").value=prefs.effort;
@@ -439,7 +473,7 @@ function openPrefs(id="modelTab"){
   $("translationColor").value=prefs.translation;$("shot").value=prefs.capture;
   look();tab(id);$("prefs").showModal();
 }
-function closePrefs(){$("secret").value="";$("prefs").close();apply();}
+function closePrefs(){resetList();$("secret").value="";$("prefs").close();apply();}
 $("prefs").oncancel=e=>{e.preventDefault();closePrefs();};
 $("settings").onclick=()=>openPrefs("lookTab");$("model").onclick=()=>openPrefs();
 $("cancel").onclick=$("dismiss").onclick=closePrefs;
@@ -533,6 +567,16 @@ function receive(m){
       break;
     case "settings":openPrefs();break;
     case "pin":$("pin").classList.toggle("active",m.value);break;
+    case "models":{
+      if(m.id!==String(listId))break;
+      $("fetchModels").disabled=false;
+      $("modelsHint").textContent=m.text;
+      const list=$("modelList");
+      list.replaceChildren(new Option("请选择模型",""),...m.models.map(id=>new Option(id,id)));
+      list.hidden=!m.models.length;
+      if(m.models.includes($("modelName").value))list.value=$("modelName").value;
+      break;
+    }
     case "probe":
       if(m.id===String(probeId)){
         $("testApi").disabled=false;

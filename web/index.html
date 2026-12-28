@@ -73,12 +73,39 @@
         <label class="check"><input type="checkbox" id="warmup">启动纸译时预热本地翻译模型</label>
       </div>
       <div id="apiPane" hidden>
+        <label>服务商<select id="apiVendor">
+          <option value="">自定义 · OpenAI 兼容</option>
+          <optgroup label="国内服务">
+          <option value="https://api.moonshot.cn/v1">月之暗面 · Kimi 开放平台</option>
+          <option value="https://api.kimi.com/coding/v1">月之暗面 · Kimi Code（专用 Key）</option>
+          <option value="https://open.bigmodel.cn/api/paas/v4">智谱 · GLM</option>
+          <option value="https://ark.cn-beijing.volces.com/api/v3">火山方舟 · 豆包（北京）</option>
+          <option value="https://api.minimaxi.com/v1">MiniMax</option>
+          <option value="https://api.siliconflow.cn/v1">硅基流动 · SiliconFlow</option>
+          <option value="https://api.deepseek.com/v1">DeepSeek</option>
+          <option value="https://api-inference.modelscope.cn/v1">魔搭 · ModelScope</option>
+          <option value="https://dashscope.aliyuncs.com/compatible-mode/v1">阿里云百炼 · 通义千问（北京）</option>
+          </optgroup>
+          <optgroup label="国际服务">
+          <option value="https://api.openai.com/v1">OpenAI · GPT</option>
+          <option value="https://generativelanguage.googleapis.com/v1beta/openai">Google · Gemini</option>
+          <option value="https://api.anthropic.com/v1">Anthropic · Claude</option>
+          <option value="https://api.x.ai/v1">xAI · Grok</option>
+          <option value="https://api.mistral.ai/v1">Mistral AI</option>
+          <option value="https://api.groq.com/openai/v1">Groq</option>
+          <option value="https://openrouter.ai/api/v1">OpenRouter</option>
+          </optgroup>
+        </select></label>
+        <small id="kimiHint" hidden>Kimi Code 需使用专用密钥，套餐可能限制第三方客户端。请先确认授权范围。</small>
         <label>兼容接口地址<input type="url" id="endpoint" placeholder="https://example.com/v1" spellcheck="false" autocomplete="off"></label>
-        <label>云端模型名称<input id="modelName" spellcheck="false"></label>
         <label>API Key<input type="password" autocomplete="off" id="secret"></label>
         <label class="check" id="clearRow"><input type="checkbox" id="clearKey">清除已存密钥</label>
+        <button type="button" class="primary" id="fetchModels">获取模型列表</button>
+        <small role="status" id="modelsHint"></small>
+        <select hidden id="modelList" aria-label="选择接口返回的模型"></select>
+        <label>云端模型名称<input id="modelName" placeholder="选择上方模型或手动输入完整 ID" spellcheck="false"></label>
         <label>思考模式<select id="thinking">
-          <option value="auto">自动 · 局域网 Qwen 关闭思考</option>
+          <option value="auto">自动</option>
           <option value="default">跟随模型</option>
           <option value="off">关闭思考</option>
           <option value="on">开启思考</option>

@@ -119,7 +119,7 @@ namespace PaperLume {
         void MemoryTarget(){
             if(!ready || quitting || view.CoreWebView2==null)return;
             try{
-                view.CoreWebView2.MemoryUsageTargetLevel=Visible && WindowState!=FormWindowState.Minimized
+                view.CoreWebView2.MemoryUsageTargetLevel=prefs.Local && Visible && WindowState!=FormWindowState.Minimized
                     ?CoreWebView2MemoryUsageTargetLevel.Normal:CoreWebView2MemoryUsageTargetLevel.Low;
             }catch(NotImplementedException){}catch(COMException){}
         }
@@ -315,7 +315,7 @@ namespace PaperLume {
                 var m=Json.Parse<MessageData>(json);
                 switch(m.type){
                     case "ready":
-                        ready=true;
+                        ready=true;MemoryTarget();
                         Post(new{type="init",prefs=prefs,hasKey=prefs.Secret!="",plugins=Plugins.Read(),warning=warning,weights=Weights.Status(),installed=scanner.Latex.Available});
                         if(prefs.warmup && prefs.Local)Warmup(false);
                         break;
@@ -334,6 +334,7 @@ namespace PaperLume {
                     case "install":Install(m.text,m.folder);break;
                     case "stopInstall":if(install!=null)install.Cancel();break;
                     case "pin":TopMost=pinned=!pinned;Post(new{type="pin",value=pinned});break;
+                    case "models":ListModels(m);break;
                     case "probe":Probe(m);break;
                     case "save":Save(m);break;
                     case "quick":
@@ -354,6 +355,36 @@ namespace PaperLume {
             catch(InvalidOperationException ex){Notice(ex.Message);}
             catch{Notice("操作失败，请检查剪贴板、设置内容与目录权限。");}
         }
+        CancellationTokenSource listing;
+        string PendingKey(MessageData m,string endpoint){
+            if(m.clearKey)return "";
+            if(m.key.Trim()!="")return m.key.Trim();
+            if(prefs.Secret!="" && endpoint!=prefs.endpoint)
+                throw new ArgumentException("接口地址已改变，请重新输入 API Key 或勾选清除已存密钥。");
+            return prefs.Secret;
+        }
+        async void ListModels(MessageData m){
+            if(listing!=null)listing.Cancel();
+            using(var c=new CancellationTokenSource(TimeSpan.FromSeconds(20))){
+                listing=c;
+                string text;
+                string[] models=new string[0];
+                bool validating=true;
+                try{
+                    var s=new Settings{provider="api",endpoint=m.text};
+                    s.Address();
+                    s.Secret=PendingKey(m,s.endpoint);
+                    validating=false;
+                    models=await engine.Models(s,c.Token);
+                    text=models.Length==0?"没有返回模型，请手动输入 ID。":"列出 "+models.Length+" 个模型，请选择后测试聊天权限。";
+                }catch(Exception e){
+                    text=c.IsCancellationRequested?"查询超时，请重试。":
+                        (validating && e is ArgumentException || e.GetType()==typeof(InvalidOperationException) && e.Message.StartsWith("HTTP "))?e.Message:
+                        "查询失败，请检查网络和接口，或手动填写模型 ID。";
+                }
+                if(listing==c){listing=null;Post(new{type="models",id=m.id,models=models,text=text});}
+            }
+        }
         CancellationTokenSource probe;
         async void Probe(MessageData m){
             if(probe!=null)probe.Cancel();
@@ -365,11 +396,7 @@ namespace PaperLume {
                     var s=m.prefs;
                     s.provider="api";
                     s.Validate();
-                    s.Secret=m.clearKey?"":m.key.Trim();
-                    if(!m.clearKey && s.Secret=="" && prefs.Secret!=""){
-                        if(s.endpoint!=prefs.endpoint)throw new ArgumentException("接口地址已改变，请重新输入 API Key 或勾选清除已存密钥。");
-                        s.Secret=prefs.Secret;
-                    }
+                    s.Secret=PendingKey(m,s.endpoint);
                     validating=false;
                     var watch=Stopwatch.StartNew();
                     await engine.Chat(s,"Reply only with OK.",_=>{},c.Token);
@@ -388,7 +415,7 @@ namespace PaperLume {
             bool changed=LocalServer.Key(next)!=LocalServer.Key(prefs);
             if(next.Local && (changed||m.load))LocalServer.CheckConfig(next);
             if(next.ocrMode=="paper" && !Vision.Available(next))throw new ArgumentException("图文模型文件不存在，请在「识别」中重新选择。");
-            if(next.endpoint!=prefs.endpoint && prefs.Secret!="" && m.key=="" && !m.clearKey)
+            if(next.endpoint!=prefs.endpoint && prefs.Secret!="" && String.IsNullOrWhiteSpace(m.key) && !m.clearKey)
                 throw new ArgumentException("更换服务时请重新填写密钥或勾选清除密钥。");
             next.Secret=m.clearKey?"":m.key.Trim()!=""?m.key.Trim():prefs.Secret;
             bool change=next.selection!=prefs.selection || next.capture!=prefs.capture || next.toggle!=prefs.toggle;
@@ -402,7 +429,7 @@ namespace PaperLume {
             if(next.ocrMode!=prefs.ocrMode || next.VisionKey!=prefs.VisionKey){
                 Cancel();Post(new{type="stopped"});scanner.Release();
             }
-            prefs=next;BackColor=ColorTranslator.FromHtml(prefs.paper);
+            prefs=next;MemoryTarget();BackColor=ColorTranslator.FromHtml(prefs.paper);
             Post(new{type="saved",prefs=prefs,hasKey=prefs.Secret!="",loading=m.load});
             if(m.load && prefs.Local)Warmup(true);
         }

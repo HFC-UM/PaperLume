@@ -11,7 +11,7 @@ namespace PaperLume {
         public ScanResult(string text,string label,string warning=""){Text=text;Label=label;Warning=warning;}
     }
     sealed class Scanner : IDisposable {
-        readonly Ocr paddle=new Ocr();
+        readonly Lazy<Ocr> paddle=new Lazy<Ocr>(()=>new Ocr());
         readonly Vision vision=new Vision();
         public readonly Formula Latex;
         public Scanner(string root){Latex=new Formula(root);}
@@ -29,7 +29,7 @@ namespace PaperLume {
             string quick=null;
             if(auto || s.ocrMode=="paddle"){
                 progress("PaddleOCR");
-                quick=paddle.Read(img,token);
+                quick=paddle.Value.Read(img,token);
                 if(!auto || (quick!="" && !LooksLikeMath(quick)))return new ScanResult(quick,"PaddleOCR");
             }
             var mode=auto?(Vision.Available(s)?"paper":Latex.Available?"mixed":"paddle"):s.ocrMode;
@@ -47,7 +47,7 @@ namespace PaperLume {
                     string label=single?"LaTeX-OCR":"Paddle + LaTeX-OCR";
                     progress(label);
                     var previews=new System.Collections.Generic.Dictionary<string,string>();
-                    var result=await Latex.Read(img,paddle,single,token,previews);
+                    var result=await Latex.Read(img,paddle.Value,single,token,previews);
                     return new ScanResult(result,label){Previews=previews};
                 }
                 return new ScanResult(quick,"PaddleOCR","检测到公式。可在「识别」里安装 LaTeX-OCR 或配置图文模型。");
@@ -59,6 +59,6 @@ namespace PaperLume {
             }
         }
         public void Release(){vision.Release();Latex.Release();}
-        public void Dispose(){vision.Dispose();Latex.Dispose();paddle.Dispose();}
+        public void Dispose(){vision.Dispose();Latex.Dispose();if(paddle.IsValueCreated)paddle.Value.Dispose();}
     }
 }
