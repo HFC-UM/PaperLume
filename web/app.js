@@ -17,7 +17,7 @@ const themes={
   夜读:["#1d242a","#d1d7de","#e9f4f0","#86d7be"]
 };
 let weights={},flashBusy=false;
-let prefs,plugins=[],bad=[],hasKey=false,installed=false,installing=false,profile="local",paths={},warming=false;
+let prefs,plugins=[],bad=[],apiProfiles=[],installed=false,installing=false,profile="local",paths={},warming=false;
 const leaf=p=>p.split(/[\\/]/).pop();
 function modelTitle(){
   return prefs.provider==="local"?(prefs.modelFile?leaf(prefs.modelFile).replace(/\.gguf$/i,""):prefs.localName):prefs.model;
@@ -409,6 +409,32 @@ function resetList(){
   $("modelList").hidden=true;
   $("modelsHint").textContent="填写地址和密钥后获取模型，也可手动输入。";
 }
+function profilesFrom(m){
+  apiProfiles=m.profiles||[];
+  const vendor=$("apiVendor");
+  vendor.querySelector("[data-saved]")?.remove();
+  const group=document.createElement("optgroup");
+  group.dataset.saved="1";group.label="已保存的自定义接口";
+  for(const p of apiProfiles){
+    if(!Array.from(vendor.options).some(o=>o.value===p.endpoint))
+      group.append(new Option(p.endpoint,p.endpoint));
+  }
+  if(group.children.length)vendor.append(group);
+}
+function restoreApi(){
+  const url=$("endpoint").value.trim().replace(/\/+$/,"");
+  const p=apiProfiles.find(x=>x.endpoint===url);
+  $("secret").value="";
+  $("secret").disabled=false;
+  $("clearKey").checked=false;
+  $("clearRow").hidden=!p?.hasKey;
+  $("secret").placeholder=p?.hasKey?"已保存 · 留空沿用，输入新密钥替换":"请输入此地址的密钥";
+  $("modelName").value=p?.model||"";
+}
+$("clearKey").onchange=()=>{
+  $("secret").disabled=$("clearKey").checked;
+  if($("clearKey").checked)$("secret").value="";
+};
 function matchVendor(){
   const url=$("endpoint").value.trim().replace(/\/+$/,"");
   $("kimiHint").hidden=url!=="https://api.kimi.com/coding/v1";
@@ -421,9 +447,7 @@ $("apiVendor").onchange=()=>{
 };
 $("endpoint").addEventListener("input",()=>{
   matchVendor();
-  $("secret").value="";
-  $("secret").placeholder=hasKey && $("endpoint").value.trim()===prefs.endpoint?"已保存 · 留空不变":"请输入此地址的密钥";
-  $("modelName").value="";
+  restoreApi();
 });
 for(const id of ["endpoint","secret","clearKey"])$(id).addEventListener("input",resetList);
 $("fetchModels").onclick=()=>{
@@ -463,8 +487,7 @@ function openPrefs(id="modelTab"){
   $("latexBox").open=installing||["mixed","formula"].includes(prefs.ocrMode);
   $("visionBox").open=flashBusy||prefs.ocrMode==="paper";
   selectProfile(prefs.provider);showPaths();
-  $("secret").value="";$("secret").placeholder=hasKey?"已保存 · 留空不变":"仅发送至上方 API 地址";
-  $("clearRow").hidden=!hasKey;$("clearKey").checked=false;
+  restoreApi();$("modelName").value=prefs.model;
   custom=prefs.prompt||prompts.paper;preset();
   for(const id of ["warmup","joinLines","stream","sideBySide"])$(id).checked=prefs[id];
   for(const key of ["paper","ink","accent","sourceSize","resultSize","selection","toggle"])$(key).value=prefs[key];
@@ -545,7 +568,7 @@ function receive(m){
     if(m.type==="plugins"){listPlugins();if($("prefs").open)notify("已刷新扩展");return;}
   }
   switch(m.type){
-    case "init":prefs=m.prefs;weights=m.weights||{};installed=m.installed;hasKey=m.hasKey;apply();sample(false);if(m.warning)notify(m.warning,true);break;
+    case "init":prefs=m.prefs;weights=m.weights||{};installed=m.installed;profilesFrom(m);apply();sample(false);if(m.warning)notify(m.warning,true);break;
     case "notice":notify(m.text,true);break;
     case "warming":warming=m.value;if(!busy)status(m.importing?"导入并加载模型…":null);break;
     case "stopped":cancel(false);warming=false;status();break;
@@ -583,7 +606,7 @@ function receive(m){
         $("apiStatus").textContent=m.text;
       }
       break;
-    case "saved":prefs=m.prefs;hasKey=m.hasKey;closePrefs();notify(m.loading?"设置已保存，正在准备本地模型…":"设置已保存");break;
+    case "saved":prefs=m.prefs;profilesFrom(m);closePrefs();notify(m.loading?"设置已保存，正在准备本地模型…":"设置已保存");break;
     case "keyError":tab("keysTab");keyError(m.text);$("keyError").scrollIntoView({block:"nearest"});break;
     case "record":if(keyFields.includes(document.activeElement.id))recordKey(document.activeElement,m.text);break;
     case "selfSelection":{

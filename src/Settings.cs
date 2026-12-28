@@ -81,22 +81,54 @@ namespace PaperLume {
             foreach(string color in new[]{paper,ink,translation,accent})if(!Regex.IsMatch(color,"^#[a-fA-F0-9]{6}$"))throw new ArgumentException("颜色格式不正确。");
             sourceSize=Math.Max(12,Math.Min(36,sourceSize));resultSize=Math.Max(12,Math.Min(36,resultSize));
         }
-        class Stored {public Settings config{get;set;} public string protectedKey{get;set;} }
+        class ApiProfile {
+            public string endpoint{get;set;}
+            public string model{get;set;}
+            public string key{get;set;}
+        }
+        // Internal fields are never serialized into WebView preferences.
+        Dictionary<string,ApiProfile> profiles=new Dictionary<string,ApiProfile>(StringComparer.Ordinal);
+        static string ProfileId(string value){return value.Trim().TrimEnd('/');}
+        void Remember(){
+            string id=ProfileId(endpoint);
+            if(id!="")profiles[id]=new ApiProfile{endpoint=id,model=model,key=Secret};
+        }
+        internal string KeyFor(string url){
+            ApiProfile item;
+            return profiles.TryGetValue(ProfileId(url),out item)?item.key:"";
+        }
+        internal void InheritProfiles(Settings previous){
+            profiles=new Dictionary<string,ApiProfile>(previous.profiles,StringComparer.Ordinal);
+        }
+        internal object ProfileList(){
+            return profiles.Values.Select(p=>new{endpoint=p.endpoint,model=p.model,hasKey=!String.IsNullOrEmpty(p.key)}).ToArray();
+        }
+        class Stored {
+            public Settings config{get;set;}
+            public string protectedKey{get;set;}
+            public string vault{get;set;}
+        }
+        static string Decode(string blob){
+            return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(blob),null,DataProtectionScope.CurrentUser));
+        }
         public static Settings Load(){
             if(!File.Exists(FileName))return new Settings();
             var entry=Json.Parse<Stored>(File.ReadAllText(FileName));
             var settings=entry.config;
 
-            if(!String.IsNullOrEmpty(entry.protectedKey))
-                settings.Secret=Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(entry.protectedKey),null,DataProtectionScope.CurrentUser));
-            settings.Migrate();settings.Validate();
+            if(!String.IsNullOrEmpty(entry.vault)){
+                foreach(var p in Json.Parse<ApiProfile[]>(Decode(entry.vault)))settings.profiles[p.endpoint]=p;
+                settings.Secret=settings.KeyFor(settings.endpoint);
+            }else if(!String.IsNullOrEmpty(entry.protectedKey))settings.Secret=Decode(entry.protectedKey);
+            settings.Migrate();settings.Validate();settings.Remember();
             return settings;
         }
         public void Save(){
             Validate();
-            string secret=Secret==""?"":Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(Secret),null,DataProtectionScope.CurrentUser));
+            Remember();
+            var vault=Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(Json.Pack(profiles.Values.ToArray())),null,DataProtectionScope.CurrentUser));
             Directory.CreateDirectory(Root);
-            File.WriteAllText(FileName+".new",Json.Pack(new Stored{config=this,protectedKey=secret}),new UTF8Encoding(false));
+            File.WriteAllText(FileName+".new",Json.Pack(new Stored{config=this,vault=vault}),new UTF8Encoding(false));
             if(File.Exists(FileName))File.Replace(FileName+".new",FileName,null);
             else File.Move(FileName+".new",FileName);
         }

@@ -24,6 +24,21 @@ class NativeTest {
         Check(both.Local && both.model=="text" && both.Secret=="masked-key" && !Json.Pack(both).Contains("masked-key"),"Separate API and local model settings");
         both.provider="api";both.Save();
         Check(!Settings.Load().Local && Settings.Load().localName=="local-alias","Switch without overwriting local settings");
+        var oldBlob=System.Security.Cryptography.ProtectedData.Protect(
+            System.Text.Encoding.UTF8.GetBytes("legacy-token"),null,System.Security.Cryptography.DataProtectionScope.CurrentUser);
+        File.WriteAllText(Settings.FileName,Json.Pack(new{config=api,protectedKey=Convert.ToBase64String(oldBlob)}));
+        var migrated=Settings.Load();
+        Check(migrated.KeyFor(api.endpoint+"/")=="legacy-token","Migrate single key");
+        var second=new Settings{provider="api",endpoint="https://example.test/v2",model="other",Secret="second-token"};
+        second.InheritProfiles(migrated);second.Save();
+        var switched=Settings.Load();
+        Check(switched.KeyFor(api.endpoint)=="legacy-token" && switched.Secret=="second-token" &&
+            switched.KeyFor("https://example.test/v20")=="" && switched.KeyFor("https://another.test/v2")=="","Isolate host and path after restart");
+        var exposed=File.ReadAllText(Settings.FileName)+Json.Pack(switched)+Json.Pack(switched.ProfileList());
+        Check(!exposed.Contains("legacy-token")&&!exposed.Contains("second-token")&&Json.Pack(switched.ProfileList()).Contains("other"),"Keep profile secrets out of UI and disk");
+        switched.Secret="";switched.Save();
+        var cleared=Settings.Load();
+        Check(cleared.Secret=="" && cleared.KeyFor(api.endpoint)=="legacy-token","Clear only selected key");
         var cfg=new Settings{Secret="unit-test-secret",sourceSize=23,resultSize=16,
             paper="#F0F5FA",target="de",sideBySide=true,plugins=new[]{"paperlume.signal"}};
         Check(!Json.Pack(cfg).Contains(cfg.Secret),"No credential in view messages");

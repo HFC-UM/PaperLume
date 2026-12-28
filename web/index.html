@@ -99,7 +99,7 @@
         <small id="kimiHint" hidden>Kimi Code 需使用专用密钥，套餐可能限制第三方客户端。请先确认授权范围。</small>
         <label>兼容接口地址<input type="url" id="endpoint" placeholder="https://example.com/v1" spellcheck="false" autocomplete="off"></label>
         <label>API Key<input type="password" autocomplete="off" id="secret"></label>
-        <label class="check" id="clearRow"><input type="checkbox" id="clearKey">清除已存密钥</label>
+        <label class="check" id="clearRow"><input type="checkbox" id="clearKey">仅清除此地址的密钥</label>
         <button type="button" class="primary" id="fetchModels">获取模型列表</button>
         <small role="status" id="modelsHint"></small>
         <select hidden id="modelList" aria-label="选择接口返回的模型"></select>
@@ -119,7 +119,7 @@
         <small>开启后截图、打开或粘贴的图片会发给此 API。HTTP 为明文，仅限可信网络。</small>
         <button type="button" id="testApi" class="primary">测试连接</button>
         <small id="apiStatus" role="status">发送一次简短请求，可能消耗额度。</small>
-        <small>使用兼容 Chat Completions 的接口。默认在本机识别，正文会发送到此地址。密钥由 Windows 加密保存。</small>
+        <small>使用兼容 Chat Completions 的接口。默认在本机识别，正文会发送到此地址。每个地址的密钥由 Windows 独立管理，留空沿用，输入新密钥可替换。</small>
       </div>
     </section>
     <section id="ocrTab" hidden>

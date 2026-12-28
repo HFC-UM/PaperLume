@@ -48,13 +48,24 @@ class Reader(Gtk.Application):
     def __init__(self):
         super().__init__(application_id="io.github.hfcum.PaperLume",
                          flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
-        self.key = ""
+        self.keys = {}
+        self.models = {}
+        self.stored = set()
+        self.keyring = None
+        try:
+            from keyring.backends.SecretService import Keyring
+            if Keyring.priority > 0:
+                self.keyring = Keyring()
+        except Exception:
+            pass
         self.ready = self.pinned = False
         self.pending = None
         self.generation = 0
         self.prefs = DEFAULTS.copy()
         if CONFIG.exists():
             saved = json.loads(CONFIG.read_text())
+            self.models = saved.get("apiModels", {})
+            self.stored = set(saved.get("apiKeys", []))
             self.prefs.update({k: saved[k] for k in DEFAULTS if k in saved})
 
     def do_command_line(self, cli):
@@ -102,13 +113,42 @@ class Reader(Gtk.Application):
         else:
             self.web.run_javascript("window.paperReceive(" + json.dumps(obj) + ")", None, None, None)
 
-    def save(self, prefs, key):
+    def profiles(self):
+        return [dict(endpoint=url, model=name, hasKey=bool(self.keys.get(url) or url in self.stored))
+                for url, name in self.models.items()]
+
+    def key_for(self, endpoint):
+        url = endpoint.strip().rstrip("/")
+        if url in self.stored and url not in self.keys:
+            try:
+                self.keys[url] = self.keyring.get_password("PaperLume", url) or ""
+            except Exception:
+                raise RuntimeError("请解锁系统密钥环或重新填写密钥") from None
+        return self.keys.get(url, "")
+
+    def save(self, prefs, m):
         CONFIG.parent.mkdir(parents=True, exist_ok=True)
         tmp = CONFIG.with_suffix(".tmp")
         clean = {k: prefs[k] for k in DEFAULTS}
-        tmp.write_text(json.dumps(clean))
+        url = clean["endpoint"].strip().rstrip("/")
+        if url:
+            self.models[url] = clean["model"]
+            if m.get("clearKey") or m.get("key", "").strip():
+                key = self.pending_key(m, url)
+                if self.keyring or url in self.stored:
+                    try:
+                        if key:
+                            self.keyring.set_password("PaperLume", url, key)
+                            self.stored.add(url)
+                        elif url in self.stored:
+                            self.keyring.delete_password("PaperLume", url)
+                            self.stored.remove(url)
+                    except Exception:
+                        raise RuntimeError("无法更新系统密钥环，请安装并解锁 Secret Service") from None
+                self.keys[url] = key
+        tmp.write_text(json.dumps(dict(clean, apiModels=self.models, apiKeys=sorted(self.stored))))
         tmp.replace(CONFIG)
-        self.prefs, self.key = clean, key
+        self.prefs = clean
 
     def pending_key(self, m, endpoint):
         if m.get("clearKey"):
@@ -116,9 +156,7 @@ class Reader(Gtk.Application):
         key = m.get("key", "").strip()
         if key:
             return key
-        if self.key and endpoint != self.prefs["endpoint"]:
-            raise RuntimeError("地址已改变，请重新输入密钥或清除旧密钥")
-        return self.key
+        return self.key_for(endpoint)
 
     def task(self, kind, ident, work):
         gen = self.generation
@@ -168,7 +206,7 @@ class Reader(Gtk.Application):
     def handle(self, t, m):
         if t == "ready":
             self.ready = True
-            self.deliver(dict(type="init", prefs=self.prefs, plugins=plugins(), hasKey=False))
+            self.deliver(dict(type="init", prefs=self.prefs, plugins=plugins(), profiles=self.profiles(), persistent=bool(self.keyring)))
             if self.pending:
                 self.deliver(self.pending)
                 self.pending = None
@@ -176,13 +214,13 @@ class Reader(Gtk.Application):
             p = m["prefs"]
             if p["endpoint"]:
                 address(p["endpoint"])
-            self.save(p, self.pending_key(m, p["endpoint"]))
-            self.deliver(dict(type="saved", prefs=self.prefs, hasKey=bool(self.key)))
+            self.save(p, m)
+            self.deliver(dict(type="saved", prefs=self.prefs, profiles=self.profiles()))
         elif t == "quick":
-            self.save(dict(self.prefs, **{k:m[k] for k in ("target","sourceSize","resultSize")}), self.key)
+            self.save(dict(self.prefs, **{k:m[k] for k in ("target","sourceSize","resultSize")}), {})
         elif t in ("models", "probe", "chat"):
             p = self.prefs if t == "chat" else m.get("prefs", dict(endpoint=m.get("text")))
-            key = self.key if t == "chat" else self.pending_key(m, p["endpoint"])
+            key = self.pending_key(m, p["endpoint"])
             prompt = m.get("text") if t == "chat" else "Reply only OK" if t == "probe" else None
             self.task(t, m["id"], lambda: call(p, key, prompt))
         elif t == "cancel":

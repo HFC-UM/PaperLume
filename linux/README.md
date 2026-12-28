@@ -24,7 +24,7 @@ npm run build:linux
 /usr/bin/python3 linux/paperlume.py
 ```
 
-点击左下角「选择模型」，配置兼容 Chat Completions 的服务，获取模型列表或手动填写 ID，测试后保存。密钥只保留到程序退出。普通偏好存于 `~/.config/paperlume/preferences.json`。使用已运行的本机 Ollama 时，可填写 `http://127.0.0.1:11434/v1`，无需密钥。远程地址需要 HTTPS。
+点击左下角「选择模型」，配置兼容 Chat Completions 的服务，获取模型列表或手动填写 ID，测试后保存。每个地址独立记住模型和密钥。安装 `sudo apt install python3-keyring gir1.2-secret-1` 并提供可用的 Secret Service 后，密钥保存在系统密钥环。没有密钥环时仅在当前会话内保留密钥。普通偏好存于 `~/.config/paperlume/preferences.json`。使用已运行的本机 Ollama 时，可填写 `http://127.0.0.1:11434/v1`，无需密钥。远程地址需要 HTTPS。
 
 ## 划词与截图
 

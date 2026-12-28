@@ -1,6 +1,12 @@
 window.paperHost = {
   postMessage(data){ window.webkit.messageHandlers.paper.postMessage(JSON.stringify(data)); },
-  addEventListener(_, callback){ window.paperReceive = data => callback({data}); }
+  addEventListener(_, callback){ window.paperReceive = data => {
+    if(data.type==="init" && data.persistent){
+      el("secret").closest("label").firstChild.textContent="API Key（系统密钥环）";
+      el("apiStatus").nextElementSibling.textContent="密钥按地址存入系统密钥环。图片在本机识别，待译文字发送给所选接口。";
+    }
+    callback({data});
+  }; }
 };
 const el=id=>document.getElementById(id);
 for(const id of ["stream","thinking","imageInput","selection","toggle","shot"])el(id).closest("label").hidden=true;

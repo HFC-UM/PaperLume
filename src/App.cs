@@ -331,7 +331,7 @@ namespace PaperLume {
                 switch(m.type){
                     case "ready":
                         ready=true;MemoryTarget();
-                        Post(new{type="init",prefs=prefs,hasKey=prefs.Secret!="",plugins=Plugins.Read(),warning=warning,weights=Weights.Status(),installed=scanner.Latex.Available});
+                        Post(new{type="init",prefs=prefs,profiles=prefs.ProfileList(),plugins=Plugins.Read(),warning=warning,weights=Weights.Status(),installed=scanner.Latex.Available});
                         if(prefs.warmup && prefs.Local)Warmup(false);
                         break;
                     case "record":recording=m.text=="on";break;
@@ -374,9 +374,7 @@ namespace PaperLume {
         string PendingKey(MessageData m,string endpoint){
             if(m.clearKey)return "";
             if(m.key.Trim()!="")return m.key.Trim();
-            if(prefs.Secret!="" && endpoint!=prefs.endpoint)
-                throw new ArgumentException("接口地址已改变，请重新输入 API Key 或勾选清除已存密钥。");
-            return prefs.Secret;
+            return prefs.KeyFor(endpoint);
         }
         async void ListModels(MessageData m){
             if(listing!=null)listing.Cancel();
@@ -430,9 +428,8 @@ namespace PaperLume {
             bool changed=LocalServer.Key(next)!=LocalServer.Key(prefs);
             if(next.Local && (changed||m.load))LocalServer.CheckConfig(next);
             if(next.ocrMode=="paper" && !Vision.Available(next))throw new ArgumentException("图文模型文件不存在，请在「识别」中重新选择。");
-            if(next.endpoint!=prefs.endpoint && prefs.Secret!="" && String.IsNullOrWhiteSpace(m.key) && !m.clearKey)
-                throw new ArgumentException("更换服务时请重新填写密钥或勾选清除密钥。");
-            next.Secret=m.clearKey?"":m.key.Trim()!=""?m.key.Trim():prefs.Secret;
+            next.InheritProfiles(prefs);
+            next.Secret=PendingKey(m,next.endpoint);
             bool change=next.selection!=prefs.selection || next.capture!=prefs.capture || next.toggle!=prefs.toggle;
             string errors=change?keys.Apply(next):"";
             if(errors!="")Post(new{type="keyError",text=errors});
@@ -445,7 +442,7 @@ namespace PaperLume {
                 Cancel();Post(new{type="stopped"});scanner.Release();
             }
             prefs=next;MemoryTarget();BackColor=ColorTranslator.FromHtml(prefs.paper);
-            Post(new{type="saved",prefs=prefs,hasKey=prefs.Secret!="",loading=m.load});
+            Post(new{type="saved",prefs=prefs,profiles=prefs.ProfileList(),loading=m.load});
             if(m.load && prefs.Local)Warmup(true);
         }
         async void Warmup(bool show){
