@@ -14,7 +14,7 @@ write("build/paper.html",html);
 write("build/logo.ico",icon());
 compile(list("src").filter(f=>f.endsWith(".cs")).map(f=>"src/"+f),"PaperLume",
   ["/resource:build/paper.html,paper.html","/win32icon:build/logo.ico","/win32manifest:src/app.manifest"]);
-for(const folder of ["typography","signals"])fs.cpSync("plugins/"+folder,out+"/plugins/"+folder,{recursive:true});
+for(const folder of ["typography","signals","3DGS"])fs.cpSync("plugins/"+folder,out+"/plugins/"+folder,{recursive:true});
 const notices=["katex","markdown-it","entities","mdurl","linkify-it","uc.micro","punycode.js"].map(dep=>{
   const dir="node_modules/"+dep;
   return dep+"\n"+read(dir+"/"+list(dir).find(n=>n.startsWith("LICENSE")));

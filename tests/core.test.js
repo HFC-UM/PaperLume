@@ -84,3 +84,35 @@ test("offline fonts, local resources and source IDs",()=>{
   for(const [,id] of code.matchAll(/\$\("([^"]+)"\)/g))assert.ok(ids.includes(id),id);
   assert.doesNotMatch(code,/UAV|无人机|Manggo/);
 });
+test("Glossary limits are independent of replacement limits",()=>{
+  const terms=Array.from({length:1024},(_,i)=>["term"+i,"词"+i]);
+  const p={...data,terms};
+  assert.equal(validatePlugins({items:[p]}).items.length,1);
+  assert.equal(validatePlugins({items:[{...p,terms:[...terms,terms[0]]}]}).items.length,0);
+  assert.equal(validatePlugins({items:[{...p,after:terms.slice(0,129)}]}).items.length,0);
+  const text=terms.map(([k])=>k).join(" ");
+  const result=plan(text,{...defaults,target:"zh",plugins:[p.id],mode:"custom",prompt:"{text}"},[p]);
+  assert.ok(result.parts.every(x=>x.prompt.length-x.body.length<=420));
+  assert.match(plan("term1023",{...defaults,target:"zh",plugins:[p.id]},[p]).parts[0].prompt,/term1023 译为 词1023/);
+});
+test("3DGS uses full terms, word boundaries and standalone shorter occurrences",()=>{
+  const p=JSON.parse(fs.readFileSync("plugins/3DGS/plugin.json","utf8"));
+  const conf={...defaults,plugins:[p.id],target:"zh"};
+  for(const source of ["manual","selection","ocr"]){
+    const {prompt}=plan("3D Gaussian Splatting (3DGS) in an array.",conf,[p],source).parts[0];
+    assert.match(prompt,/3D Gaussian Splatting \(3DGS\) 译为 三维高斯泼溅/);
+    assert.doesNotMatch(prompt,/3DGS 译为|ray 译为|Gaussian Splatting 译为/);
+  }
+  const {prompt}=plan("3D Gaussian Splatting (3DGS) and 3DGS, 3DGS.",conf,[p,p]).parts[0];
+  assert.equal(prompt.match(/3DGS 译为/g).length,1);
+});
+test("Dense terms leave room for protected formulas",()=>{
+  const p={...data,terms:Array.from({length:80},(_,i)=>["word"+i,"术语"+i])};
+  const text="$x$ "+p.terms.map(([k])=>k).join(" ");
+  const result=plan(text,{...defaults,plugins:[p.id],mode:"custom",prompt:"{text}"},[p]);
+  const {prompt,body}=result.parts[0];
+  assert.ok(prompt.length-body.length<=420);
+  assert.match(prompt,/公式.*\[M1\]/);
+  assert.match(prompt,/译为/);
+  assert.equal(result.restore(body),text);
+});

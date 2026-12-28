@@ -1,0 +1,49 @@
+name: Publish PaperLume v0.2.8
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-0.2.8.yml']
+permissions:
+  contents: read
+jobs:
+  release:
+    if: github.repository == 'HFC-UM/PaperLume' && github.event.head_commit.message == 'Release PaperLume v0.2.8 with 3DGS glossary and bounded term matching'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit
+      - run: ./scripts/prepare.ps1
+      - run: npm run build
+      - run: npm test
+      - run: npm run pack
+      - name: Publish checked packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: |
+            - 内置 3DGS 与计算机视觉术语插件，在偏好设置的扩展页勾选并保存，译为简体中文时生效。
+            - 单个术语表支持 1024 条，完整长词优先、去重并限制附加提示长度，避免命中过多术语中断翻译。
+            - Windows 用户请完整解压 Windows x64 ZIP，运行 PaperLume.exe。
+        run: |
+          Set-Content -LiteralPath release.md -Value $env:NOTES -Encoding utf8
+          gh release create v0.2.8 dist/PaperLume-v0.2.8-windows-x64.zip dist/PaperLume-v0.2.8-source.zip dist/SHA256SUMS.txt --target $env:GITHUB_SHA --title "纸译 PaperLume v0.2.8 · 3DGS 术语与智能匹配" --notes-file release.md
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          gh release view v0.2.8 --json url,assets
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $ErrorActionPreference = 'Stop'
+          $latest = gh api repos/HFC-UM/PaperLume/releases/latest | ConvertFrom-Json
+          if ($latest.tag_name -ne 'v0.2.8' -or $latest.draft -or $latest.assets.Count -ne 3) { throw 'Release not ready' }
+          foreach ($file in 'PaperLume-v0.2.8-windows-x64.zip','PaperLume-v0.2.8-source.zip','SHA256SUMS.txt') {
+            $asset = $latest.assets | Where-Object name -eq $file
+            if ($asset.state -ne 'uploaded' -or $asset.digest -ne ('sha256:' + (Get-FileHash "dist/$file").Hash)) { throw "Invalid asset $file" }
+          }
+          $old = gh api repos/HFC-UM/PaperLume/releases/tags/v0.2.7 | ConvertFrom-Json
+          if ($old.tag_name -ne 'v0.2.7' -or $old.draft -or !$old.id) { throw 'Old release not found' }
+          gh api -X DELETE "repos/HFC-UM/PaperLume/releases/$($old.id)"

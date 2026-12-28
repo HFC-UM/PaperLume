@@ -8,7 +8,7 @@ const sha=buf=>createHash("sha256").update(buf).digest("hex");
 const bin="PaperLume-v"+version+"-windows-x64.zip";
 const source="PaperLume-v"+version+"-source.zip";
 const docs=["docs/images/paper.png","docs/images/model.png","docs/images/ocr.png","weights/latexocr/README.md","weights/mineru/README.md","README.md","docs/USAGE.md","docs/PLUGINS.md","docs/PaddleOCR-LICENSE.txt","LICENSE"];
-const bundled=["plugins/typography/plugin.json","plugins/signals/plugin.json"];
+const bundled=["plugins/3DGS/plugin.json","plugins/typography/plugin.json","plugins/signals/plugin.json"];
 const libs=["Microsoft.ML.OnnxRuntime","Microsoft.Web.WebView2.Core","Microsoft.Web.WebView2.WinForms",
   "onnxruntime","onnxruntime_providers_shared","System.Buffers","System.Memory","System.Numerics.Vectors",
   "System.Runtime.CompilerServices.Unsafe","WebView2Loader"].map(x=>x+".dll");

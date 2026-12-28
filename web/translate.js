@@ -23,7 +23,7 @@ export function validatePlugins(data){
           typeof p.name!=="string" || !p.name.trim() || typeof p.version!=="string" || !p.version.trim() || (p.description!=null && typeof p.description!=="string") || (p.instruction!=null && (typeof p.instruction!=="string"||p.instruction.length>300)))throw Error();
       for(const stage of ["ocr","before","after","terms"]){
         if(p[stage]==null)continue;
-        if(!Array.isArray(p[stage]) || p[stage].length>128 || p[stage].some(pair=>!Array.isArray(pair)||pair.length!==2||!pair[0]||pair.some(v=>typeof v!=="string"||v.length>160)))throw Error();
+        if(!Array.isArray(p[stage]) || p[stage].length>(stage==="terms"?1024:128) || p[stage].some(pair=>!Array.isArray(pair)||pair.length!==2||!pair[0]||pair.some(v=>typeof v!=="string"||v.length>160)))throw Error();
       }
       if(p.targets!=null && (!Array.isArray(p.targets)||p.targets.some(t=>typeof t!=="string"||t==="auto"||!Object.hasOwn(langs,t))))throw Error();
       if(p.sources!=null && (!Array.isArray(p.sources)||p.sources.some(t=>!["selection","ocr","manual"].includes(t))))throw Error();
@@ -100,6 +100,38 @@ export function splitText(text){
   }
   return chunks;
 }
+// Keep whole hints within the per-segment budget, including separators.
+function segmentHints(body,labels,token,instructions,terms){
+  const hints=[];
+  let remaining=419; // Reserve the blank line before the source text.
+  function add(line){
+    const cost=line.length+1;
+    if(cost>remaining)return false;
+    hints.push(line);remaining-=cost;
+    return true;
+  }
+  if(labels.length && !add("以下标记代表数学公式，译文中必须各保留一次："+labels.join(" ")+"。"))
+    add("请原样保留所有方括号内的公式标记，每个标记仅出现一次。");
+  for(const line of instructions)add(line);
+  const text=body.replace(token," ");
+  const used=new Uint8Array(text.length);
+  const word=c=>!!c && /[A-Za-z0-9_]/.test(c);
+  // A shorter term still qualifies if it also occurs outside a longer phrase.
+  for(const [key,value] of terms){
+    if(remaining<6)break;
+    if(key.length+value.length+5>remaining)continue;
+    let matched=false;
+    for(let i=text.indexOf(key);i>=0;i=text.indexOf(key,i+1)){
+      const end=i+key.length;
+      if((word(key[0]) && word(text[i-1])) || (word(key.at(-1)) && word(text[end])))continue;
+      if(used.subarray(i,end).includes(1))continue;
+      used.fill(1,i,end);
+      matched=true;
+    }
+    if(matched)add(key+" 译为 "+value);
+  }
+  return hints;
+}
 export function plan(text,settings,available,source="manual"){
   if(!text.trim())throw Error("请先输入或选中原文。");
   if(text.length>40000)throw Error("一次最多翻译 4 万个字符，请分段处理。");
@@ -109,17 +141,17 @@ export function plan(text,settings,available,source="manual"){
   let s=source==="ocr"?rules(masked,extensions,"ocr"):masked;
   if(settings.joinLines && source!=="manual")s=cleanLines(s);
   s=rules(s,extensions,"before");
+  const instructions=new Set(),glossary=new Map();
+  for(const p of extensions){
+    if(p.instruction)instructions.add(p.instruction);
+    for(const [key,value] of p.terms||[])if(!glossary.has(key))glossary.set(key,value);
+  }
+  const terms=Array.from(glossary).sort(([a],[b])=>b.length-a.length);
   const parts=chunks(s).map(chunk=>{
     let body=chunk.trim();
     if(!body.replace(token,"").match(/[\p{L}\p{N}]/u))return {literal:chunk};
-    const hints=[];
-    for(const p of extensions){
-      if(p.instruction)hints.push(p.instruction);
-      for(const [a,b] of p.terms||[])if(body.includes(a))hints.push(a+" 译为 "+b);
-    }
     const labels=body.match(token)||[];
-    if(labels.length)hints.push("以下标记代表数学公式，译文中必须各保留一次："+labels.join(" ")+"。");
-    if(hints.join("").length>420)throw Error("本段提示词过长，请少启用几个扩展。");
+    const hints=segmentHints(body,labels,token,instructions,terms);
     const template=settings.mode==="custom"?settings.prompt:prompts[settings.mode]||prompts.paper;
     const prompt=template.replace(/\{(target|text)\}/g,(_,k)=>k==="target"?langs[target]:(hints.length?hints.join("\n")+"\n\n":"")+body);
     return {prompt,body,valid:answer=>{
