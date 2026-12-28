@@ -82,7 +82,10 @@ class Reader(Gtk.Application):
         self.web.connect("decide-policy", self.policy)
         self.win.add(self.web)
         self.clip = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
-        self.web.load_html((ROOT / "build/linux.html").read_text(), None)
+        page = ROOT / "linux/linux.html"
+        if not page.exists():
+            page = ROOT / "build/linux.html"
+        self.web.load_html(page.read_text(encoding="utf-8"), None)
         self.win.show_all()
 
     def policy(self, view, decision, kind):

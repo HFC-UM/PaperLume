@@ -6,9 +6,9 @@
 
 # 纸译 PaperLume (解决公式翻译不全的问题)
 
-面向论文阅读的 AI 翻译小窗，提供 Windows 版和 [Linux 桌面预览版](linux/README.md)。
+面向论文阅读的 AI 翻译小窗，提供 Windows 版和 [Linux 桌面预览版](https://github.com/HFC-UM/PaperLume/releases/latest)。
 
-**Linux 用户**可通过 GTK 3 和 WebKitGTK 使用双栏翻译、Markdown、LaTeX、术语插件、云端 API 和已运行的本地兼容服务。划词与截图通过桌面快捷键调用，普通图片使用 Tesseract。请参阅 [安装步骤与功能差异](linux/README.md)。
+**Linux 用户**可通过 GTK 3 和 WebKitGTK 使用双栏翻译、Markdown、LaTeX、术语插件、云端 API 和已运行的本地兼容服务。划词与截图通过桌面快捷键调用，普通图片使用 Tesseract。请参阅 [安装步骤与功能差异](https://github.com/HFC-UM/PaperLume/blob/main/linux/README.md)。
 
 **Windows 版**支持以下功能。选中文字或框选一段扫描页，原文和译文都能显示 Markdown 与 LaTeX。默认在本机识别。可在「云端 / API」开启图片输入，将截图、打开或粘贴的图片发送给多模态模型识别正文与公式。普通文字用 PaddleOCR，独立公式可选 LaTeX-OCR，含行内数学的整段论文可用本地 MinerU 视觉模型。翻译支持本机 Ollama、llama.cpp 和兼容 Chat Completions 的 API。
 

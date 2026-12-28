@@ -2,7 +2,17 @@
 
 使用 Python 3、GTK 3 和 WebKitGTK 4.1。与 Windows 版共用 Markdown、KaTeX、论文提示词、双栏布局、术语插件和服务商列表。以下以 Ubuntu 24.04 桌面为例，使用系统 Python 和 Node.js 22 或 24。
 
-## 安装和启动
+## 从 Release 安装
+
+下载并解压 `linux-preview.zip`（文件名包含版本号），在解压出的 PaperLume 目录执行以下命令。此包已包含界面，无需 Node.js。
+
+```bash
+sudo apt update
+sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 fonts-noto-cjk
+/usr/bin/python3 linux/paperlume.py
+```
+
+## 从源码构建
 
 从仓库根目录执行。Node.js 仅用于构建界面。
 

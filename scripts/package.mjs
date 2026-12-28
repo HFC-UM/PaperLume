@@ -44,4 +44,14 @@ for(const f of docs){
 for(const f of bundled)fs.copyFileSync(f,out+"/"+f);
 pack(bin,out+"/",[...binaries,...docs,...bundled]);
 pack(source,"",src);
+await import("../linux/build.mjs");
+const preview="dist/linux-preview/";
+const files=["linux/api.py","linux/paperlume.py","linux/test_api.py","linux/README.md","LICENSE",...bundled];
+for(const f of files){
+  fs.mkdirSync(preview+f.slice(0,f.lastIndexOf("/")+1),{recursive:true});
+  fs.copyFileSync(f,preview+f);
+}
+fs.copyFileSync("build/linux.html",preview+"linux/linux.html");
+fs.copyFileSync(out+"/ThirdParty.txt",preview+"ThirdParty.txt");
+pack("PaperLume-v"+version+"-linux-preview.zip",preview,[...files,"linux/linux.html","ThirdParty.txt"]);
 fs.writeFileSync("dist/SHA256SUMS.txt",checks.join("\n")+"\n");
