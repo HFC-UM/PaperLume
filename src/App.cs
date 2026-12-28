@@ -55,6 +55,14 @@ namespace PaperLume {
             Size=new Size(Math.Min(area.Width,(int)(700*scale)),Math.Min(area.Height-8,(int)(672*scale)));
             Padding=new Padding(4);BackColor=ColorTranslator.FromHtml(prefs.paper);view.DefaultBackgroundColor=BackColor;
             Controls.Add(view);
+            RestorePosition();
+            ResizeEnd+=delegate{
+                if(WindowState!=FormWindowState.Normal || !Visible)return;
+                try{
+                    Directory.CreateDirectory(Settings.Root);
+                    File.WriteAllText(PositionFile,Json.Pack(new[]{Left,Top}));
+                }catch(IOException){}catch(UnauthorizedAccessException){}
+            };
             Shown+=Init;
             VisibleChanged+=delegate{ MemoryTarget(); };
             Resize+=delegate{ MemoryTarget(); };
@@ -74,16 +82,38 @@ namespace PaperLume {
             }
             base.WndProc(ref m);
         }
-        void ShowReader(bool near=false){
-            if(quitting)return;
-            if(WindowState==FormWindowState.Minimized)WindowState=FormWindowState.Normal;
-            if(near && !pinned && WindowState==FormWindowState.Normal){
-                var p=Cursor.Position;
-                var a=Screen.FromPoint(p).WorkingArea;
-                int x=p.X+18+Width<=a.Right?p.X+18:p.X-Width-18;
-                Location=new Point(Math.Max(a.Left,Math.Min(a.Right-Width,x)),Math.Max(a.Top,Math.Min(a.Bottom-Height,p.Y-90)));
+        static string PositionFile {get{return Path.Combine(Settings.Root,"window-position.json");}}
+        void RestorePosition(){
+            try{
+                if(!File.Exists(PositionFile))return;
+                var xy=Json.Parse<int[]>(File.ReadAllText(PositionFile));
+                if(xy==null || xy.Length!=2 || Math.Abs((long)xy[0])>1000000 || Math.Abs((long)xy[1])>1000000)return;
+                StartPosition=FormStartPosition.Manual;
+                Location=new Point(xy[0],xy[1]);
+                KeepOnScreen();
+            }catch(IOException){}catch(UnauthorizedAccessException){}catch(ArgumentException){}catch(InvalidOperationException){}
+        }
+        void KeepOnScreen(){
+            // Keep the title bar reachable after unplugging a monitor.
+            var title=new Rectangle(Left,Top,Width,32);
+            foreach(var screen in Screen.AllScreens){
+                var overlap=Rectangle.Intersect(title,screen.WorkingArea);
+                if(overlap.Width>=120 && overlap.Height>=20)return;
             }
-            Show();Activate();SetForegroundWindow(Handle);view.Focus();
+            var area=Screen.FromRectangle(Bounds).WorkingArea;
+            Location=new Point(area.Left+Math.Max(0,(area.Width-Width)/2),area.Top+Math.Max(0,(area.Height-Height)/2));
+        }
+        void ShowReader(){
+            if(quitting || IsDisposed)return;
+            if(WindowState==FormWindowState.Minimized){Show();WindowState=FormWindowState.Normal;}
+            if(WindowState==FormWindowState.Normal)KeepOnScreen();
+            Show();BringToFront();Activate();SetForegroundWindow(Handle);view.Focus();
+            if(GetForegroundWindow()!=Handle)BeginInvoke(new Action(()=>{
+                if(quitting || !Visible || WindowState==FormWindowState.Minimized || GetForegroundWindow()==Handle)return;
+                // Raise above ordinary windows without changing the user's pin setting.
+                try{TopMost=true;BringToFront();Activate();SetForegroundWindow(Handle);}
+                finally{TopMost=pinned;}
+            }));
         }
         void Conceal(){Hide();}
         void MemoryTarget(){
@@ -160,7 +190,7 @@ namespace PaperLume {
                     selecting=true;
                     if(ownWindow){Post(new{type="selfSelection"});return;}
                     string text=await Hotkeys.ReadSelection();
-                    ShowReader(true);
+                    ShowReader();
                     if(String.IsNullOrWhiteSpace(text))Notice("没有读到选区。请重新选字，或改用截图翻译。");
                     else Post(new{type="source",text=text,source="selection"});
                 }else if(code==2){
@@ -168,8 +198,17 @@ namespace PaperLume {
                     bool visible=Visible;Hide();await Task.Delay(160);
                     Bitmap image;
                     using(var snip=new Snip()){snip.ShowDialog();image=snip.Result;}
-                    if(image==null){if(visible)ShowReader();return;}
-                    ShowReader(true);
+                    // Finish modal focus restoration before activating the reader.
+                    await Task.Yield();
+                    if(quitting){if(image!=null)image.Dispose();return;}
+                    if(image==null){
+                        if(visible){
+                            if(WindowState==FormWindowState.Minimized)Show();
+                            else ShowReader();
+                        }
+                        return;
+                    }
+                    ShowReader();
                     Scan(image);
                 }
             }catch(OperationCanceledException){}
