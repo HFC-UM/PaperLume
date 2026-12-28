@@ -6,7 +6,7 @@
 
 # 纸译 PaperLume (解决公式翻译不全的问题)
 
-给 Windows 论文阅读者用的 AI 翻译小窗。选中文字或框选一段扫描页，原文和译文都能显示 Markdown 与 LaTeX。识别在本机完成。普通文字用 PaddleOCR，独立公式可选 LaTeX-OCR，含行内数学的整段论文可用本地 MinerU 视觉模型。翻译支持本机 Ollama、llama.cpp 和兼容 Chat Completions 的 API。
+给 Windows 论文阅读者用的 AI 翻译小窗。选中文字或框选一段扫描页，原文和译文都能显示 Markdown 与 LaTeX。默认在本机识别。可在「云端 / API」开启图片输入，将截图、打开或粘贴的图片发送给多模态模型识别正文与公式。普通文字用 PaddleOCR，独立公式可选 LaTeX-OCR，含行内数学的整段论文可用本地 MinerU 视觉模型。翻译支持本机 Ollama、llama.cpp 和兼容 Chat Completions 的 API。
 
 [下载 Windows x64 版](https://github.com/HFC-UM/PaperLume/releases/latest) · [使用指南](docs/USAGE.md) · [插件开发](docs/PLUGINS.md)
 
@@ -55,7 +55,7 @@
 1. 在 Windows x64 上完整解压发布包，双击 `PaperLume.exe`。请保留同目录的 DLL、`models` 和 `plugins`。运行需要 .NET Framework 4.8、[WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) 和 Microsoft Visual C++ x64 运行库。
 2. 点击左下角模型名，选择「本地模型」或「云端 / API」。本地可选择 `ollama.exe` 和 GGUF 导入，也可选择 `llama-server.exe` 直接加载 GGUF。已有 Ollama 模型可直接填名称。启动程序、翻译模型和云端账号需自行准备。
 3. 选中文字按 **Ctrl+Q**，框选单栏论文按 **Ctrl+Shift+Q**，打开图片按 **Ctrl+O**。偏好设置可修改快捷键、字号、配色、布局和提示词。
-4. 在「识别」内打开权重目录、安装 LaTeX-OCR、下载 MinerU Flash 0.8B，或选择已有 MinerU 模型。图文识别还需选择支持多模态的 `llama-server.exe`。程序包只内置 PaddleOCR。复杂公式建议与原图核对。
+4. 在「识别」内打开权重目录、安装 LaTeX-OCR、下载 MinerU Flash 0.8B，或选择已有 MinerU 模型。本地 MinerU 识别还需选择支持多模态的 `llama-server.exe`。程序包只内置 PaddleOCR。复杂公式建议与原图核对。
 5. **Esc** 隐藏到托盘。点击 **×** 或按 **Alt+F4** 退出并释放本地模型。
 
 详细操作见 [使用指南](docs/USAGE.md)，扩展开发见 [插件说明](docs/PLUGINS.md)。

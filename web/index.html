@@ -77,14 +77,28 @@
         <label>云端模型名称<input id="modelName" spellcheck="false"></label>
         <label>API Key<input type="password" autocomplete="off" id="secret"></label>
         <label class="check" id="clearRow"><input type="checkbox" id="clearKey">清除已存密钥</label>
+        <label>思考模式<select id="thinking">
+          <option value="auto">自动 · 局域网 Qwen 关闭思考</option>
+          <option value="default">跟随模型</option>
+          <option value="off">关闭思考</option>
+          <option value="on">开启思考</option>
+        </select></label>
+        <label id="effortRow" hidden>思考强度<select id="effort">
+          <option value="default">推荐 · Qwen 默认，其他模型中等</option>
+          <option value="low">低</option><option value="medium">中</option><option value="high">高</option>
+        </select></label>
+        <small>思考参数需接口支持。报错时可选择「跟随模型」。</small>
+        <label class="check"><input type="checkbox" id="imageInput">图片输入 · 用当前 API 识别文字与公式</label>
+        <small>开启后截图、打开或粘贴的图片会发给此 API。HTTP 为明文，仅限可信网络。</small>
         <button type="button" id="testApi" class="primary">测试连接</button>
         <small id="apiStatus" role="status">发送一次简短请求，可能消耗额度。</small>
-        <small>使用兼容 Chat Completions 的接口。图片在本机识别，正文会发送到此地址。密钥由 Windows 加密保存。</small>
+        <small>使用兼容 Chat Completions 的接口。默认在本机识别，正文会发送到此地址。密钥由 Windows 加密保存。</small>
       </div>
     </section>
     <section id="ocrTab" hidden>
       <label>截图与图片识别<select id="ocrMode">
         <option value="auto">自动 · 根据内容选择</option>
+        <option value="multimodal">大模型图文 · API 识别文字与公式</option>
         <option value="paddle">快速文字 · PaddleOCR</option>
         <option value="paper">论文图文 · MinerU 本地视觉模型</option>
         <option value="mixed">分区识别 · PaddleOCR + LaTeX-OCR</option>
@@ -121,7 +135,7 @@
           <small>可选择原先的 Pro 模型及其配套投影。切换来源时，纸译会记住这两个路径。</small>
         </div>
       </details>
-      <small>识别在本机完成。识别模型闲置 90 秒后自动释放。请核对复杂符号，双击原文即可修正。</small>
+      <small>除大模型 API 外，识别在本机完成。本地模型闲置 90 秒后自动释放。请核对复杂符号，双击原文即可修正。</small>
     </section>
     <section id="promptTab" hidden>
       <label class="check"><input type="checkbox" id="stream">流式显示译文</label>

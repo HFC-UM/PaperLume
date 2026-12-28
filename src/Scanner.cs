@@ -19,8 +19,12 @@ namespace PaperLume {
             return Regex.IsMatch(text,@"[∑∫∏∇√∈∉∅∂∥≈≤≥∀∃∞⊤∝]|[=<>±×]\s*[\p{L}\d(]|\([0-9]{1,3}\)\s*(?:\n|$)") ||
                    Regex.Matches(text,@"[α-ωΑ-Ω=<>^_{}]").Count>=3;
         }
-        public async Task<ScanResult> Read(Bitmap img,Settings s,Action<string> progress,CancellationToken token){
+        public async Task<ScanResult> Read(Bitmap img,Settings s,Engine engine,Action<string> progress,CancellationToken token){
             if((long)img.Width*img.Height>24000000)throw new InvalidOperationException("图片过大，请直接框选一栏或一段。");
+            if(s.ocrMode=="multimodal"){
+                progress("大模型 · 文字与公式");
+                return new ScanResult(await engine.Recognize(s,img,token),"大模型图文");
+            }
             bool auto=s.ocrMode=="auto";
             string quick=null;
             if(auto || s.ocrMode=="paddle"){

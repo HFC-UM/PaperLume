@@ -301,6 +301,9 @@ for(const [name,values] of Object.entries(themes)){
   b.onclick=()=>{colors.forEach((id,i)=>$(id).value=values[i]);look();};$("themes").append(b);
 }
 function selectProfile(id){
+  if(id==="local" && $("ocrMode").value==="multimodal"){
+    $("ocrMode").value="auto";$("ocrMode").onchange();
+  }
   profile=id;
   $("localBtn").classList.toggle("active",id==="local");$("apiBtn").classList.toggle("active",id==="api");
   $("localPane").hidden=id!=="local";$("apiPane").hidden=id!=="api";
@@ -346,6 +349,7 @@ function showPaths(){
   $("install").textContent=installing?"取消安装":installed?"校验并修复":"安装组件与权重";
   $("ocrHint").textContent=({
     auto:"优先使用 PaddleOCR。检测到公式时，依次选用已配置的论文图文、分区识别或快速文字。",
+    multimodal:"截图、打开或粘贴的图片会发送至当前 API。模型需支持图片输入。HTTP 会明文传输图片，仅在可信网络使用。",
     paddle:"速度优先，适用于不含复杂公式的正文。",
     paper:"整栏识别文字与公式，保留行内数学符号和编号。冷启动需要几秒钟。",
     mixed:"PaddleOCR 读取正文，LaTeX-OCR 读取居中或带编号的独立公式。行内公式仍按文本识别。",
@@ -364,7 +368,13 @@ $("runner").onchange=()=>{
   if(!paths.runnerExe && kind===prefs.runner)paths.runnerExe=prefs.runnerExe;
   showPaths();
 };
+$("thinking").onchange=()=>{$("effortRow").hidden=$("thinking").value!=="on";};
+$("imageInput").onchange=()=>{
+  $("ocrMode").value=$("imageInput").checked?"multimodal":prefs.ocrMode==="multimodal"?"auto":prefs.ocrMode;
+  $("ocrMode").onchange();
+};
 $("ocrMode").onchange=()=>{
+  $("imageInput").checked=$("ocrMode").value==="multimodal";
   $("latexBox").open=installing||["mixed","formula"].includes($("ocrMode").value);
   $("visionBox").open=flashBusy||$("ocrMode").value==="paper";
   showPaths();
@@ -387,18 +397,21 @@ function resetProbe(){
   $("testApi").disabled=false;
   $("apiStatus").textContent="发送一次简短请求，可能消耗额度。";
 }
-for(const field of ["endpoint","modelName","secret","clearKey","stream"])$(field).addEventListener("input",resetProbe);
+for(const field of ["endpoint","modelName","secret","clearKey","thinking","effort","stream"])$(field).addEventListener("input",resetProbe);
 $("testApi").onclick=()=>{
   $("testApi").disabled=true;
   $("apiStatus").textContent="正在请求模型…";
   send("probe",{id:String(++probeId),key:$("secret").value,clearKey:$("clearKey").checked,
-    prefs:{provider:"api",endpoint:$("endpoint").value.trim(),model:$("modelName").value.trim(),stream:$("stream").checked}});
+    prefs:{provider:"api",endpoint:$("endpoint").value.trim(),model:$("modelName").value.trim(),thinking:$("thinking").value,effort:$("effort").value,stream:$("stream").checked}});
 };
 function openPrefs(id="modelTab"){
   resetProbe();
   selected=new Set(prefs.plugins);listPlugins();
   $("endpoint").value=prefs.endpoint;$("modelName").value=prefs.model;$("mode").value=prefs.mode;
   $("runner").value=prefs.runner;$("localName").value=prefs.localName;
+  $("thinking").value=prefs.thinking;$("thinking").onchange();
+  $("effort").value=prefs.effort;
+  $("imageInput").checked=prefs.ocrMode==="multimodal";
   $("ocrMode").value=prefs.ocrMode;
   $("visionSource").value=prefs.visionSource||"files";
   send("checkWeights");
@@ -450,7 +463,7 @@ function save(load=false){
   const next={...prefs,...look(),...selectedPaths,provider:profile,runner,visionSource,ocrMode:$("ocrMode").value,localName:$("localName").value.trim(),
     endpoint:$("endpoint").value.trim(),model:$("modelName").value.trim(),
     selection:$("selection").value,capture:$("shot").value,toggle:$("toggle").value,mode:$("mode").value,prompt:custom,
-    warmup:$("warmup").checked,stream:$("stream").checked,joinLines:$("joinLines").checked,plugins:[...selected]};
+    warmup:$("warmup").checked,thinking:$("thinking").value,effort:$("effort").value,stream:$("stream").checked,joinLines:$("joinLines").checked,plugins:[...selected]};
   const changed=["runner","runnerExe","modelFile","modelStore","localName","provider"].some(k=>prefs[k]!==next[k]);
   send("save",{prefs:next,key:$("secret").value,clearKey:$("clearKey").checked,load:profile==="local"&&(load||changed)});
 }
@@ -504,7 +517,7 @@ function receive(m){
       if(m.label)$("origin").textContent=m.label;
       if(m.warning)notify(m.warning,true);
       break;
-    case "scanning":cancel(false);setBusy(true,"正在识别…");result("","正在本机识别图片…");break;
+    case "scanning":cancel(false);setBusy(true,"正在识别…");result("","正在识别图片…");break;
     case "recognizing":if(busy){status(m.text);result("","正在用 "+m.text+" 识别图片…");}break;
     case "scanError":cancel(false);notify(m.text,true);break;
     case "delta":if(active?.id===m.id)active.onText(m.text);break;

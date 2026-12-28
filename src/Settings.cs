@@ -31,6 +31,7 @@ namespace PaperLume {
         public string mode="paper",prompt="",selection="Ctrl+Q",capture="Ctrl+Shift+Q",toggle="Ctrl+Alt+Q";
         public string paper="#FFFEFA",ink="#303533",translation="#173F37",accent="#136D5B";
         public int sourceSize=17,resultSize=18;
+        public string thinking="auto",effort="default";
         public bool warmup=false,joinLines=true,stream=true,sideBySide=false;
         public string[] plugins=new string[0];
         #if COMPONENT_TESTS
@@ -68,7 +69,11 @@ namespace PaperLume {
                 if((modelFile!="" || runner=="llama") && runnerExe=="")throw new ArgumentException("请先选择本地启动程序。");
             }
             if(visionSource!="" && visionSource!="library" && visionSource!="files")throw new ArgumentException("请选择有效的图文权重来源。");
-            if(!new[]{"auto","paddle","paper","mixed","formula"}.Contains(ocrMode))throw new ArgumentException("无效的识别模式。");
+            if(!new[]{"auto","paddle","paper","mixed","formula","multimodal"}.Contains(ocrMode))throw new ArgumentException("无效的识别模式。");
+            if(!new[]{"auto","default","on","off"}.Contains(thinking) ||
+               !new[]{"default","low","medium","high"}.Contains(effort))
+                throw new ArgumentException("无效的思考模式或强度。");
+            if(Local && ocrMode=="multimodal")throw new ArgumentException("大模型图文识别需要选择云端 / API 模型。");
             if(prompt==null||prompt.Length>1200)throw new ArgumentException("自定义提示词限 1200 字。");
             if(mode=="custom" && (!prompt.Contains("{target}")||!prompt.Contains("{text}")))throw new ArgumentException("自定义提示词需要包含 {target} 和 {text}。");
             if(plugins==null)plugins=new string[0];

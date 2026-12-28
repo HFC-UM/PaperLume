@@ -1,0 +1,54 @@
+name: Publish PaperLume v0.2.6
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-0.2.6.yml']
+permissions:
+  contents: read
+jobs:
+  release:
+    if: github.repository == 'HFC-UM/PaperLume' && github.event.head_commit.message == 'Release PaperLume v0.2.6 with thinking controls and multimodal OCR'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit
+      - run: ./scripts/prepare.ps1
+      - run: npm run build
+      - run: npm test
+      - run: npm run pack
+      - name: Publish checked packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: |
+            - 局域网 Qwen 默认关闭思考以缩短等待时间。可切换为跟随模型、开启或关闭思考，强度可选低、中、高，具体支持取决于接口。
+            - 新增可选的图片输入，使用多模态 API 识别文字与 LaTeX 公式。默认仍使用本机识别。启用后截图、打开或粘贴的图片会发送至当前 API，HTTP 仅限可信网络使用。
+            - 下载 Windows x64 ZIP，完整解压并运行 PaperLume.exe。设置入口位于左下角模型名 → 云端 / API。
+        run: |
+          Set-Content -LiteralPath release.md -Value $env:NOTES -Encoding utf8
+          gh release create v0.2.6 dist/PaperLume-v0.2.6-windows-x64.zip dist/PaperLume-v0.2.6-source.zip dist/SHA256SUMS.txt --target $env:GITHUB_SHA --title "纸译 PaperLume v0.2.6 · 思考模式与图文识别" --notes-file release.md
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          gh release view v0.2.6 --json url,assets
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $ErrorActionPreference = 'Stop'
+          $latest = gh api repos/HFC-UM/PaperLume/releases/latest | ConvertFrom-Json
+          if ($latest.tag_name -ne 'v0.2.6' -or $latest.draft -or $latest.assets.Count -ne 3) { throw 'Release not ready' }
+          foreach ($file in 'PaperLume-v0.2.6-windows-x64.zip','PaperLume-v0.2.6-source.zip','SHA256SUMS.txt') {
+            $asset = $latest.assets | Where-Object name -eq $file
+            if ($asset.state -ne 'uploaded' -or $asset.digest -ne ('sha256:' + (Get-FileHash "dist/$file").Hash)) { throw "Invalid asset $file" }
+          }
+          $old = @{'500201775'='v0.2.5'; '499111900'='v0.2.4'; '499104742'='v0.2.3'; '498604587'='v0.2.2'}
+          foreach ($id in $old.Keys) {
+            $path = "repos/HFC-UM/PaperLume/releases/$id"
+            $prior = gh api $path | ConvertFrom-Json
+            if ($prior.tag_name -ne $old[$id] -or $prior.draft) { throw "Unexpected release $id" }
+            gh api -X DELETE $path
+            if ($LASTEXITCODE) { throw "Could not remove $id" }
+          }

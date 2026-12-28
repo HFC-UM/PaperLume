@@ -185,13 +185,13 @@ namespace PaperLume {
                 Post(new{type="scanning"});
                 IProgress<string> progress=new Progress<string>(name=>{if(request==task)Post(new{type="recognizing",text=name});});
                 try{
-                    var result=await Task.Run(()=>scanner.Read(bitmap,options,progress.Report,task.Token));
+                    var result=await Task.Run(()=>scanner.Read(bitmap,options,engine,progress.Report,task.Token));
                     if(request!=task)return;
                     if(String.IsNullOrWhiteSpace(result.Text))Post(new{type="scanError",text="未检测到文字，请放大页面后重新框选。"});
                     else Post(new{type="source",text=result.Text,source="ocr",label=result.Label,warning=result.Warning,previews=result.Previews});
                 }catch(Exception e){
                     if(request==task)Post(new{type="scanError",text=task.IsCancellationRequested?"识别超时，请缩小截图范围。":
-                        e is InvalidOperationException?e.Message:"图片识别失败，请检查识别模式、权重和运行库。"});
+                        e is InvalidOperationException?e.Message:options.ocrMode=="multimodal"?"图文请求失败，请检查模型和网络。":"图片识别失败，请检查识别模式、权重和运行库。"});
                 }finally{if(request==task)request=null;}
             }
         }

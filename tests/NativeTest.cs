@@ -30,7 +30,14 @@ class NativeTest {
         Check(cfg.Address().AbsoluteUri=="http://127.0.0.1:11434/v1/chat/completions","Default Ollama target");
         cfg.endpoint="https://example.test";
         Check(cfg.Address().AbsolutePath=="/v1/chat/completions","Root API expansion");
+        Check(api.thinking=="auto" && api.ocrMode!="multimodal","Fast LAN default with images opt-in");
+        var vision=new Settings{provider="api",ocrMode="multimodal",thinking="on",effort="high"};
+        vision.Validate();
         bool blocked=false;
+        vision.provider="local";
+        try{vision.Validate();}catch(ArgumentException){blocked=true;}
+        Check(blocked,"Prevent sending local screenshots to API");
+        blocked=false;
         try{new Settings{endpoint="http://example.test"}.Validate();}catch(ArgumentException){blocked=true;}
         Check(blocked,"Reject public HTTP host");
         foreach(var host in new[]{"10.1.2.3","172.16.0.1","172.31.255.254","192.168.1.1"}){
