@@ -105,58 +105,15 @@ namespace PaperLume {
             tray.Icon=Icon;tray.Text="纸译 · PaperLume";tray.ContextMenuStrip=menu;
             tray.MouseClick+=(s,e)=>{if(e.Button==MouseButtons.Left) ShowReader();};tray.Visible=true;
         }
-        bool basic;
-        async void WatchStartup(){
-            await Task.Delay(12000);
-            if(!ready && !quitting)ShowBasic();
-        }
-        void ShowBasic(){
-            if(basic || quitting)return;
-            basic=true;
-            if(keys!=null){keys.Dispose();keys=null;}
-            view.Visible=false;
-            FormBorderStyle=FormBorderStyle.Sizable;
-            Text="纸译 · 文本翻译";
-            Padding=new Padding(14);
-            Font=new Font("Microsoft YaHei UI",10);
-            var input=new TextBox{Multiline=true,Dock=DockStyle.Top,Height=155,ScrollBars=ScrollBars.Vertical};
-            var output=new TextBox{Multiline=true,ReadOnly=true,Dock=DockStyle.Fill,ScrollBars=ScrollBars.Vertical};
-            var run=new Button{Text="翻译",Dock=DockStyle.Top,Height=40};
-            var language=new ComboBox{Dock=DockStyle.Top,DropDownStyle=ComboBoxStyle.DropDownList};
-            language.Items.AddRange(new object[]{"简体中文","英语","日语","韩语","法语","德语"});
-            language.SelectedIndex=0;
-            var note=new Label{Dock=DockStyle.Top,Height=55,Text="简易模式 · 使用已保存的翻译服务。恢复完整界面请检查 WebView2 后重启。"};
-            Controls.AddRange(new Control[]{output,run,language,input,note});
-            run.Click+=async (s,e)=>{
-                if(request!=null){request.Cancel();return;}
-                if(String.IsNullOrWhiteSpace(input.Text))return;
-                using(var c=new CancellationTokenSource(TimeSpan.FromSeconds(150))){
-                    request=c;run.Text="取消";output.Text="翻译中…";
-                    try{
-                        string prompt="请将以下文本翻译成"+language.Text+"，只输出译文。\n"+input.Text;
-                        string result=await engine.Chat(prefs,prompt,t=>{},c.Token);
-                        if(!quitting)output.Text=result;
-                    }catch(Exception ex){
-                        if(!quitting)output.Text=c.IsCancellationRequested?"已取消或超时。":
-                            ex is InvalidOperationException?ex.Message:"翻译失败，请检查网络和模型设置。";
-                    }finally{request=null;if(!quitting)run.Text="翻译";}
-                }
-            };
-            input.Focus();
-        }
         async void Init(object sender,EventArgs e){
             try{
                 int round=2;DwmSetWindowAttribute(Handle,33,ref round,4);
                 listener=ThreadPool.RegisterWaitForSingleObject(awaken,(a,b)=>{if(!quitting)BeginInvoke(new Action(()=>ShowReader()));},null,-1,false);
-                if(Array.IndexOf(Environment.GetCommandLineArgs(),"--basic")>=0){ShowBasic();return;}
-                WatchStartup();
                 keys=new Hotkeys(Handle);
                 var errors=keys.Apply(prefs);
                 if(errors!="")warning+=errors+"，请在设置中改键。";
                 var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Settings.Root,"WebView2"));
-                if(basic || quitting)return;
                 await view.EnsureCoreWebView2Async(env);
-                if(basic || quitting)return;
                 var core=view.CoreWebView2;
                 if(view.DeviceDpi>=115)view.ZoomFactor=0.90;
                 core.Settings.AreDevToolsEnabled=false;core.Settings.AreDefaultContextMenusEnabled=false;
@@ -166,13 +123,13 @@ namespace PaperLume {
                 core.NavigationStarting+=(s,a)=>{a.Cancel=!initial;initial=false;};
                 core.PermissionRequested+=(s,a)=>{a.State=CoreWebView2PermissionState.Deny;};
                 core.NewWindowRequested+=(s,a)=>{a.Handled=true;};
-                core.WebMessageReceived+=(s,a)=>{if(!basic)Receive(a.WebMessageAsJson);};
+                core.WebMessageReceived+=(s,a)=>Receive(a.WebMessageAsJson);
                 using(var stream=typeof(App).Assembly.GetManifestResourceStream("paper.html"))
                 using(var reader=new StreamReader(stream))core.NavigateToString(reader.ReadToEnd());
                 BuildTray();
                 StartWatching();
-            }catch(Exception){
-                ShowBasic();
+            }catch(Exception ex){
+                MessageBox.Show("无法打开纸译。请检查 WebView2 运行时和同目录 DLL。\n"+ex.Message,Text);Quit();
             }
         }
         void StartWatching(){

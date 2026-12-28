@@ -127,7 +127,7 @@ namespace PaperLume {
                 var name=s.Local?(server==null?s.localName:server.Model):s.model.Trim();
                 var body=new{model=name,messages=new[]{new{role="user",content=prompt}},stream=s.stream};
                 request.Content=new StringContent(Json.Pack(body),Encoding.UTF8,"application/json");
-                var client=endpoint.IsLoopback || Settings.PrivateIPv4(endpoint)?local:remote;
+                var client=endpoint.IsLoopback || (endpoint.Scheme=="http" && Settings.PrivateIPv4(endpoint))?local:remote;
                 using(var response=await client.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,token)){
                     if(!response.IsSuccessStatusCode){
                         int n=(int)response.StatusCode;
